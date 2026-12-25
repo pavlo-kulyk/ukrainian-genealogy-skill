@@ -1,0 +1,67 @@
+# Пошук предків в Україні: скіл для ШІ-помічника
+
+**Українською** · [English](#english)
+
+Скіл вчить ШІ-помічника (Claude Code та інших, що підтримують [Agent Skills](https://agentskills.io/specification)) шукати предків в українських архівних записах: метриках, сповідних розписах, переписі 1897 року, греко-католицьких книгах Галичини. Він виріс із практичної роботи над родинним деревом, а не з підручника.
+
+## Що він уміє
+
+- Знаходити запис, якого **немає в індексі**: через односельців вийти на потрібну книгу і прочитати її повністю.
+- Відрізняти індекс від оригіналу й ставити кожному висновку оцінку: від ДОВЕДЕНО до СПРОСТОВАНО.
+- Не зливати тезок в одну людину.
+- Описувати знайдений запис українською так, щоб текст можна було вставити в профіль дерева.
+- Збирати знахідки в окреме дослідницьке дерево GEDCOM, не чіпаючи основного.
+
+## Встановлення
+
+```bash
+git clone https://github.com/pavlo-kulyk/ukrainian-genealogy-skill ~/.claude/skills/ukrainian-genealogy
+```
+
+Для інших помічників скопіюйте теку туди, де вони шукають скіли. Скрипту потрібен лише Python 3.
+
+## Як користуватися
+
+> Чи є запис про народження Петра, сина Степана, із села такого-то, близько 1816 року?
+
+> Опиши цей запис для профілю в дереві.
+
+> Кума має те саме по батькові, що й батько дитини. Вони рідня?
+
+## Склад
+
+| Файл | Про що |
+|---|---|
+| [SKILL.md](SKILL.md) | Правила, порядок роботи, оцінки, формат опису |
+| [references/index-to-original.md](references/index-to-original.md) | Як знайти запис, якого немає в індексі |
+| [references/sources.md](references/sources.md) | Фонди, колекції, особливості джерел |
+| [references/reading-records.md](references/reading-records.md) | Як читати метрику й перевіряти збіг |
+| [scripts/make_gedcom.py](scripts/make_gedcom.py) | GEDCOM із таблиць CSV |
+| [examples/](examples/) | Приклади з вигаданими людьми |
+
+## Межі
+
+- Найкраще перевірено Радомишльський повіт Київської губернії, менше – кілька сіл Львівщини. Про решту України є лише загальні вказівки, і в тексті це позначено.
+- Скіл не дає доступу до архівів і не обходить обмежень сайтів.
+- ШІ помиляється в скорописі. Важливий запис перевіряйте власними очима.
+- Даних реальних родин тут немає, усі приклади вигадані.
+
+Доповнення про інші губернії та архіви вітаються: створіть issue або pull request, без даних живих людей.
+
+## Автори
+
+Павло Кулик (Pavlo Kulyk) разом із Claude (Anthropic). Павло ставив дослідницькі питання, перевіряв і спрямовував пошук, визначав правила й формат. Claude шукав і читав записи, писав текст скіла та код.
+
+Поштовхом був ширший скіл [sliday/genealogy-research](https://github.com/sliday/genealogy-research) (MIT), що охоплює весь світ. Тексту з нього тут не скопійовано.
+
+Ліцензія: [MIT](LICENSE).
+
+## English
+
+An agent skill for finding ancestors in Ukrainian archival records: Orthodox parish registers, confession lists, the 1897 census and Greek Catholic registers of Galicia. It grew out of real research on one family tree.
+
+It teaches an AI assistant to find records that the index misses (locate the register through indexed neighbours, then read the whole year), to keep index and original apart, to grade every conclusion, to keep namesakes separate, and to store finds in a research tree apart from the main one. The instructions are in Ukrainian; assistants answer in the user's language.
+
+Tested mostly on Radomyshl county of Kyiv Governorate and a few villages near Lviv. All examples are fictional. Install with the `git clone` command above.
+
+Made by Pavlo Kulyk together with Claude (Anthropic). MIT licence.
