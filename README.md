@@ -8,6 +8,7 @@
 
 - Знаходити запис, якого **немає в індексі**: через односельців вийти на потрібну книгу і прочитати її повністю.
 - Відрізняти індекс від оригіналу й ставити кожному висновку оцінку: від ДОВЕДЕНО до СПРОСТОВАНО.
+- Проводити кожну людину через усі події життя (народження, шлюб, діти, смерть), обчислювати з них рік народження й порівнювати.
 - Не зливати тезок в одну людину.
 - Описувати знайдений запис українською так, щоб текст можна було вставити в профіль дерева.
 - Збирати знахідки в окреме дослідницьке дерево GEDCOM, не чіпаючи основного.
@@ -18,7 +19,7 @@
 git clone https://github.com/pavlo-kulyk/ukrainian-genealogy-skill ~/.claude/skills/ukrainian-genealogy
 ```
 
-Для інших помічників скопіюйте теку туди, де вони шукають скіли. Скрипту потрібен лише Python 3.
+Для інших помічників скопіюйте теку туди, де вони шукають скіли. Скриптам потрібен лише Python 3.
 
 ## Як користуватися
 
@@ -36,6 +37,8 @@ git clone https://github.com/pavlo-kulyk/ukrainian-genealogy-skill ~/.claude/ski
 | [references/index-to-original.md](references/index-to-original.md) | Як знайти запис, якого немає в індексі |
 | [references/sources.md](references/sources.md) | Фонди, колекції, особливості джерел |
 | [references/reading-records.md](references/reading-records.md) | Як читати метрику й перевіряти збіг |
+| [references/verification.md](references/verification.md) | Як перевірити людину й розширити дерево |
+| [scripts/check_ages.py](scripts/check_ages.py) | Звірка віку в усіх подіях |
 | [scripts/make_gedcom.py](scripts/make_gedcom.py) | GEDCOM із таблиць CSV |
 | [examples/](examples/) | Приклади з вигаданими людьми |
 
@@ -60,7 +63,7 @@ git clone https://github.com/pavlo-kulyk/ukrainian-genealogy-skill ~/.claude/ski
 
 An agent skill for finding ancestors in Ukrainian archival records: Orthodox parish registers, confession lists, the 1897 census and Greek Catholic registers of Galicia. It grew out of real research on one family tree.
 
-It teaches an AI assistant to find records that the index misses (locate the register through indexed neighbours, then read the whole year), to keep index and original apart, to grade every conclusion, to keep namesakes separate, and to store finds in a research tree apart from the main one. The instructions are in Ukrainian; assistants answer in the user's language.
+It teaches an AI assistant to find records that the index misses (locate the register through indexed neighbours, then read the whole year), to keep index and original apart, to grade every conclusion, to cross-check each person's age across birth, marriage, children's births and death, to keep namesakes separate, and to store finds in a research tree apart from the main one. The instructions are in Ukrainian; assistants answer in the user's language.
 
 Tested mostly on Radomyshl county of Kyiv Governorate and a few villages near Lviv. All examples are fictional. Install with the `git clone` command above.
 

@@ -1,6 +1,6 @@
 ---
 name: ukrainian-genealogy
-description: Пошук предків в Україні за архівними записами - метричними книгами, сповідними розписами, переписом 1897 року, греко-католицькими книгами Галичини. Evidence-first ancestor research in Ukrainian records (FamilySearch, TsDIAK, TsDIAL, state archives). Use when the user looks for ancestors from Ukraine, asks for a birth, marriage or death record from a Ukrainian village, wants a parish record read or described, asks why a person is missing from the FamilySearch index, or wants finds graded and kept apart from the main family tree.
+description: Пошук предків в Україні за архівними записами - метричними книгами, сповідними розписами, переписом 1897 року, греко-католицькими книгами Галичини. Evidence-first ancestor research in Ukrainian records (FamilySearch, TsDIAK, TsDIAL, state archives). Use when the user looks for ancestors from Ukraine, asks for a birth, marriage or death record from a Ukrainian village, wants a parish record read or described, asks why a person is missing from the FamilySearch index, wants a person's dates and ages cross-checked across life events, or wants finds graded and kept apart from the main family tree.
 license: MIT
 ---
 
@@ -18,7 +18,19 @@ license: MIT
 6. **Записуй і невдачі:** яку книгу, які роки й кадри прочитано, де прогалини. Інакше ту саму роботу зроблять двічі.
 7. **Не змінюй основне дерево без прямого дозволу.** Знахідки тримай окремо: файл знахідок, робочі нотатки, за потреби окреме дослідницьке дерево.
 
-## Порядок роботи
+## Два етапи
+
+1. **Пошук.** Помічник сам проходить джерела й дає перелік знахідок з оцінками.
+2. **Перевірка й розширення.** Власник додає людей до дерева по одному, а помічник для кожної людини завжди робить те саме:
+   - збирає всі події: власне народження, кожен шлюб, народження дітей, смерть, а також розписи й перепис;
+   - з кожної події обчислює вік і рік народження та порівнює їх між собою. Кілька років різниці допускається, інше ім'я батька – ні;
+   - перевіряє, чи події йдуть у можливій послідовності;
+   - шукає те, чого бракує, а також дітей, братів, сестер і подружжя;
+   - на кожен сумнів власника відповідає новим пошуком.
+
+   Повні кроки, межі розбіжностей і форма підсумку: [references/verification.md](references/verification.md). Прочитай їх, коли користувач додає людину до дерева або питає про вже знайдену.
+
+## Порядок пошуку
 
 1. **З'ясуй, що відомо:** ім'я, по батькові, село, приблизний рік, віросповідання, звідки ці відомості. Сімейний переказ познач як переказ.
 2. **Визнач тодішню належність села:** губернія, повіт, парафія. Село могло мати церкву в сусідньому селі. Архів обирай за тодішнім поділом, а не за нинішньою областю.
