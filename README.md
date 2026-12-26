@@ -38,6 +38,7 @@ git clone https://github.com/pavlo-kulyk/ukrainian-genealogy-skill ~/.claude/ski
 | [references/index-to-original.md](references/index-to-original.md) | Як знайти запис, якого немає в індексі |
 | [references/sources.md](references/sources.md) | Фонди, колекції, особливості джерел |
 | [references/reading-records.md](references/reading-records.md) | Як читати метрику й перевіряти збіг |
+| [references/reading-whole-books.md](references/reading-whole-books.md) | Як читати книги повністю і складати з них родини |
 | [references/verification.md](references/verification.md) | Як перевірити людину й розширити дерево |
 | [scripts/check_ages.py](scripts/check_ages.py) | Звірка віку в усіх подіях |
 | [scripts/make_gedcom.py](scripts/make_gedcom.py) | GEDCOM із таблиць CSV |
