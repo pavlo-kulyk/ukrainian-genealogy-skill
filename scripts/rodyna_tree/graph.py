@@ -584,7 +584,8 @@ def _e(value) -> str:
 
 
 def render_graph_html(result: GraphResult, *, title: str | None = None, standalone: bool = True) -> str:
-    from .render import PAGE_CSS, _asset, graph_html
+    from .graph_views import views_html
+    from .render import PAGE_CSS, _asset, graph_html, graph_stage_html
 
     g = result.input
     heading = title or g.title or "Родинне дерево"
@@ -639,11 +640,13 @@ def render_graph_html(result: GraphResult, *, title: str | None = None, standalo
     )
     css = PAGE_CSS + _asset("family_tree.css")
     js = _asset("family_tree.js")
+    # значки «+N» розгортають дерево навколо своєї людини
+    views = views_html(result, build_graph, graph_stage_html)
     if not standalone:
-        return f"<style>{css}</style>{body}<script>{js}</script>"
+        return f"<style>{css}</style>{body}<script>{js}</script>{views}"
     return (
         "<!doctype html>\n<html lang=\"uk\"><head><meta charset=\"utf-8\">"
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{_e(heading)}</title><style>{css}</style></head>"
-        f"<body>{body}<script>{js}</script></body></html>\n"
+        f"<body>{body}<script>{js}</script>{views}</body></html>\n"
     )

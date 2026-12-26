@@ -1,0 +1,10 @@
+/* Розгортання гілок на сторінці-файлі (graph_views.py) */
+.ft-wrap--views { height: clamp(420px, 78vh, 900px); padding: 0; position: relative; }
+.ft-wrap--views .ft-graph-tools { top: 0; margin: 0; padding: 10px 12px; min-width: 0; flex-wrap: wrap; background: #fafafa; border-bottom: 1px solid var(--c-border); }
+.ft-views-pad { display: inline-block; vertical-align: top; }
+.ft-views-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-right: auto; }
+.ft-views-nav [hidden] { display: none; }
+.ft-views-name { font-size: 13px; color: #334155; }
+button.ft-hidden-badge { font-family: inherit; cursor: pointer; }
+button.ft-hidden-badge::after { content: ""; position: absolute; inset: -9px; }
+button.ft-hidden-badge:hover, button.ft-hidden-badge:focus-visible { background: #1d2a3a; color: #fff; border-color: #1d2a3a; }
