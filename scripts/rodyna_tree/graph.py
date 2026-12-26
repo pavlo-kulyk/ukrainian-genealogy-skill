@@ -584,26 +584,25 @@ def _e(value) -> str:
 
 
 def render_graph_html(result: GraphResult, *, title: str | None = None, standalone: bool = True) -> str:
+    from . import records
     from .graph_views import views_html
     from .render import PAGE_CSS, _asset, graph_html, graph_stage_html
 
     g = result.input
     heading = title or g.title or "Родинне дерево"
     rows = []
+    rec_head = records.head_html(result.people)         # реквізити книг – лише коли вони є
     for p in sorted(result.people, key=lambda x: (x["generation"], x["name"])):
         name = _e(p["name"] or "невідомо")
         if p.get("url"):
             name = f'<a href="{_e(p["url"])}" target="_blank" rel="noopener">{name}</a>'
-        rows.append(
-            "<tr>"
-            f"<td>{name}</td><td>{_e(p['relation'])}</td><td>{_e(p.get('years'))}</td>"
-            f'<td class="small">{_e(p.get("note"))}</td><td class="small">{_e(", ".join(p.get("sources") or []))}</td>'
-            "</tr>"
-        )
+        rows.append(records.rows_html([
+            (' class="ft-who"', name), ("", _e(p["relation"])), ("", _e(p.get("years")))], p, bool(rec_head), [
+            (' class="small ft-note"', _e(p.get("note"))), (' class="small"', _e(", ".join(p.get("sources") or [])))]))
     table = (
-        '<div class="panel" style="padding:0;"><table><thead><tr>'
-        "<th>Особа</th><th>Спорідненість</th><th>Роки</th><th>Примітка</th><th>Оцінка</th>"
-        f"</tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
+        f'<div class="panel" style="padding:0;"><table{" class=ft-people--records" if rec_head else ""}><thead><tr>'
+        "<th>Особа</th><th>Спорідненість</th><th>Роки</th>"
+        f"{rec_head}<th>Примітка</th><th>Оцінка</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
     )
     extra = ""
     unplaced = list(g.unplaced) + [
@@ -638,7 +637,7 @@ def render_graph_html(result: GraphResult, *, title: str | None = None, standalo
         f"<h2>Усі особи</h2>{table}{extra}{sources}"
         '<footer class="muted small">Дерево побудовано кодом rodyna.</footer></div>'
     )
-    css = PAGE_CSS + _asset("family_tree.css")
+    css = PAGE_CSS + _asset("family_tree.css") + (records.CSS if rec_head else "")
     js = _asset("family_tree.js")
     # значки «+N» розгортають дерево навколо своєї людини
     views = views_html(result, build_graph, graph_stage_html)

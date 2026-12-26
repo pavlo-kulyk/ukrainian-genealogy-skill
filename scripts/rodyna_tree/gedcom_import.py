@@ -12,6 +12,9 @@
 * родина (FAM): чоловік, дружина, діти (порядок – як у файлі), шлюб (дата, місце), розлучення
   (DIV – колишній шлюб), цивільний шлюб (EVEN TYPE …PARTNERS / FRIENDS – «partner»).
 
+* реквізити записів, які додав цей самий код (SOUR з полем _EVT, див. records.py), разом із посиланням на
+  зображення книги.
+
 Контакти (адреси, телефони, пошта, сторінки в мережах), фото й посилання на сайти НЕ
 переносяться: дерево може бути опубліковане, а ці дані – приватні.
 
@@ -24,6 +27,8 @@ import html
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from . import records
 
 __all__ = ["parse", "to_graph_data", "load", "loads", "dumps", "format_date", "year_of"]
 
@@ -382,6 +387,9 @@ def to_graph_data(roots: list[Node], *, title: str = "", focus: str | None = Non
             person["deceased"] = True
         if facts:
             person["facts"] = facts
+        recs = records.from_gedcom(indi)
+        if recs:
+            person["records"] = recs
         if notes:
             person["note"] = "\n\n".join(n for n in notes if n)
         if not name:
@@ -525,6 +533,7 @@ def dumps(data: dict, *, title: str = "") -> str:
             out += _long(1, "NOTE", p["note"])
         if p.get("url"):
             out.append(f"1 NOTE {_g(p['url'])}")
+        out += records.to_gedcom(p)
         for fx in fams_of.get(pid, []):
             out.append(f"1 FAMS {fx}")
         if pid in famc_of:

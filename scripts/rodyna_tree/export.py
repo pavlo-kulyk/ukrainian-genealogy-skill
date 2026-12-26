@@ -8,11 +8,12 @@ import csv
 import io
 import json
 
-from . import gedcom_import
+from . import gedcom_import, records
 
 SEX = {"male": "ч", "female": "ж"}
 COLUMNS = ["Код", "Ім'я", "Прізвище", "Прізвище в шлюбі", "Стать", "Народження", "Місце народження", "Смерть",
-           "Місце смерті", "Поховання", "Батько", "Мати", "Подружжя", "Діти", "Інші події", "Оцінка", "Примітка"]
+           "Місце смерті", "Поховання", "Батько", "Мати", "Подружжя", "Діти", "Інші події", "Оцінка", "Примітка",
+           *(f"Запис: {title.lower()}" for _, _, title in records.FIELDS)]
 
 
 def clean(data: dict) -> dict:
@@ -64,6 +65,8 @@ def to_csv(data: dict, grades: dict | None = None) -> str:
             pairs.append(label(s["id"]) + (f", шлюб: {when}" if when else ""))
         facts = [": ".join(x for x in (f.get("type"), ", ".join(
             y for y in (f.get("value"), f.get("date"), f.get("place")) if y)) if x) for f in p.get("facts") or []]
+        recs = records.of(p)     # кілька записів – значення через « | », у кожному стовпці в тому самому порядку
+        refs = [" | ".join(r.get(k, "") or "–" for r in recs) if any(r.get(k) for r in recs) else "" for k in records.KEYS]
         birth, death, burial = p.get("birth") or {}, p.get("death") or {}, p.get("burial") or {}
         w.writerow([_cell(x) for x in (
             p["id"], p.get("given") or ("" if p.get("surname") else p.get("name")), p.get("surname"),
@@ -71,7 +74,7 @@ def to_csv(data: dict, grades: dict | None = None) -> str:
             _when(birth), birth.get("place"), _when(death) or ("так" if p.get("deceased") else ""), death.get("place"),
             ", ".join(x for x in (_when(burial), burial.get("place")) if x),
             label(father), label(mother), "; ".join(pairs), "; ".join(label(i) for i in kids.get(p["id"], [])),
-            "; ".join(facts), (grades or {}).get(p["id"], ""), p.get("note"))])
+            "; ".join(facts), (grades or {}).get(p["id"], ""), p.get("note"), *refs)])
     return "\ufeff" + out.getvalue()
 
 

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Збирає окреме дослідницьке дерево GEDCOM 5.5.1 з двох таблиць CSV.
 
-make_gedcom.py people.csv families.csv out.ged
+make_gedcom.py people.csv families.csv out.ged [--records records.csv]
 Кожна людина мусить мати оцінку, основу (оригінал, індекс або зі слів) і джерело.
 Відомості зі слів не можуть мати оцінки ДОВЕДЕНО.
+Реквізити книг – третя таблиця: person, event, book, archive, fond, opys, sprava, page, number,
+film, frame, basis, url. Рядок на кожен запис; порожні клітинки дозволено, стовпці можна пропускати.
 Вхідні файли не змінюються. Наявний вихідний файл перезаписується лише з --force.
 """
 import argparse
@@ -11,6 +13,9 @@ import csv
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rodyna_tree import records as refs  # noqa: E402
 
 GRADES = {"ДОВЕДЕНО", "ЙМОВІРНО", "МОЖЛИВО", "НЕ ВИРІШЕНО", "СПРОСТОВАНО"}
 BASES = {"оригінал", "індекс", "зі слів"}
@@ -88,7 +93,25 @@ def check(people, families):
     return err
 
 
-def build(people, families):
+def check_records(rows, people):
+    err, ids = [], {p["id"] for p in people}
+    for n, r in enumerate(rows, 2):
+        w = f"records, рядок {n} ({r['person'] or 'без людини'})"
+        if r["person"] not in ids:
+            err.append(f"{w}: такої людини немає в таблиці people")
+        if r.get("basis") not in ("оригінал", "індекс"):
+            err.append(f"{w}: basis має бути «оригінал» або «індекс»")
+        if not r["event"]:
+            err.append(f"{w}: немає події")
+        if r.get("url") and "url" not in refs.clean(r):
+            err.append(f"{w}: посилання має починатися з https:// і бути без пробілів")
+        extra = set(r) - {"person", *refs.KEYS}
+        if extra and n == 2:
+            err.append(f"records: невідомі стовпці {', '.join(sorted(extra))}")
+    return err
+
+
+def build(people, families, records=()):
     out = ["0 HEAD", "1 SOUR ukrainian-genealogy", "1 GEDC", "2 VERS 5.5.1",
            "2 FORM LINEAGE-LINKED", "1 CHAR UTF-8", "1 SUBM @SUBM1@",
            "0 @SUBM1@ SUBM", "1 NAME Research tree"]
@@ -104,6 +127,7 @@ def build(people, families):
                     out += text(2, "PLAC", p[pl])
         note = f"{p['grade']}, {p['basis']}. {p['source']}."
         out += text(1, "NOTE", note + (f" {p['note']}" if p["note"] else ""))
+        out += refs.to_gedcom({"records": [r for r in records if r["person"] == i]})
         for f in families:
             if i in (f["husband"], f["wife"]):
                 out.append(f"1 FAMS @F{f['id']}@")
@@ -127,21 +151,23 @@ def main():
     a.add_argument("people")
     a.add_argument("families")
     a.add_argument("out")
+    a.add_argument("--records", metavar="CSV", help="таблиця реквізитів книг")
     a.add_argument("--force", action="store_true", help="перезаписати наявний вихідний файл")
     a = a.parse_args()
-    if os.path.realpath(a.out) in {os.path.realpath(a.people), os.path.realpath(a.families)}:
+    if os.path.realpath(a.out) in {os.path.realpath(x) for x in (a.people, a.families, a.records) if x}:
         sys.exit("Вихідний файл збігається із вхідним")
     if os.path.exists(a.out) and not a.force:
         sys.exit(f"{a.out} уже існує; додайте --force, щоб перезаписати")
     people = read(a.people, {"id", "sex", "given", "surname", "birth", "birth_place", "death",
                              "death_place", "grade", "basis", "source", "note"})
     families = read(a.families, {"id", "husband", "wife", "children", "marriage", "marriage_place"})
-    err = check(people, families)
+    records = read(a.records, {"person", "event", "basis"}) if a.records else []
+    err = check(people, families) + check_records(records, people)
     if err:
         sys.exit("\n".join(err))
     with open(a.out, "w", encoding="utf-8") as f:
-        f.write(build(people, families))
-    print(f"{a.out}: {len(people)} осіб, {len(families)} родин")
+        f.write(build(people, families, records))
+    print(f"{a.out}: {len(people)} осіб, {len(families)} родин" + (f", {len(records)} записів у книгах" if a.records else ""))
 
 
 if __name__ == "__main__":

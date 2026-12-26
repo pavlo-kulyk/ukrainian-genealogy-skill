@@ -2,7 +2,7 @@
 """Перетворює дерево користувача: GED або JSON -> GED, JSON, таблиця CSV чи робочі таблиці.
 
 convert_tree.py tree.ged tree.json          уся інформація у JSON; так само .ged і .csv
-convert_tree.py tree.ged --tables work/     people.csv і families.csv для make_gedcom.py
+convert_tree.py tree.ged --tables work/     people.csv, families.csv і records.csv для make_gedcom.py
 convert_tree.py tree.ged --gaps P1          прямі предки людини і чого про кожного бракує
 Вхідний файл не змінюється, нікуди в мережу нічого не надсилається.
 Фото, контактів і посилань на джерела сторонніх програм тут немає: первісний файл зберігай.
@@ -16,7 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_gedcom import BASES, DATE, GRADES  # noqa: E402
-from rodyna_tree import export, gedcom_import  # noqa: E402
+from rodyna_tree import export, gedcom_import, records  # noqa: E402
 from show_tree import GRADE  # noqa: E402
 
 
@@ -93,6 +93,9 @@ def tables(data, folder, source, force):
         "families.csv": [["id", "husband", "wife", "children", "marriage", "marriage_place"],
                          *([f"F{n}", code(h), code(w), " ".join(map(code, f["kids"])), f["date"], f["place"]]
                            for n, ((h, w), f) in enumerate(fams.items(), 1))]}
+    recs = [[code(p["id"]), *(r.get(k, "") for k in records.KEYS)] for p in people for r in records.of(p)]
+    if recs:
+        sheets["records.csv"] = [["person", *records.KEYS], *recs]
     for name in sheets:
         if os.path.exists(os.path.join(folder, name)) and not force:
             sys.exit(f"{os.path.join(folder, name)} вже існує; додай --force, щоб перезаписати")
