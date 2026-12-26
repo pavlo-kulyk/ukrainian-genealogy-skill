@@ -6,7 +6,8 @@ make_gedcom.py people.csv families.csv out.ged [--records records.csv]
 Відомості зі слів не можуть мати оцінки ДОВЕДЕНО.
 Реквізити книг – третя таблиця: person, event, book, archive, fond, opys, sprava, page, number,
 film, frame, basis, url. Рядок на кожен запис; порожні клітинки дозволено, стовпці можна пропускати.
-Наприкінці показує, у кого немає жодного запису і де бракує посилання; дерево при цьому все одно складається.
+Наприкінці показує, у кого немає жодного запису, де бракує посилання і які зв'язки в родинах не мають
+спільного запису; дерево при цьому все одно складається.
 Вхідні файли не змінюються. Наявний вихідний файл перезаписується лише з --force.
 """
 import argparse
@@ -112,14 +113,35 @@ def check_records(rows, people):
     return err
 
 
-def gaps(people, records):
-    """Чого бракує таблиці під деревом: люди без жодного запису і записи без посилання."""
+def documents(rows):
+    """Ознаки документів людини. Двоє мають спільний документ, якщо збігається хоч одна: адреса, аркуш або той самий список двору."""
+    out = set()
+    for r in rows:
+        if r.get("url"):
+            out.add(r["url"])
+        if r.get("sprava") and (r.get("page") or r.get("number")):
+            out.add(tuple(r.get(k, "") for k in ("archive", "fond", "opys", "sprava", "page", "number")))
+        if r.get("book") and re.match("сповідний|перепис|ревізія|родинний", r["event"], re.I):
+            out.add(tuple(r.get(k, "") for k in ("event", "book", "page", "number", "frame")))   # інший аркуш – інший двір
+    return out
+
+
+def gaps(people, families, records):
+    """Чого бракує таблиці під деревом: люди без записів, записи без посилання, зв'язки без спільного документа."""
     name = {p["id"]: f"{p['given']} {p['surname']}".strip() + f" ({p['id']})" for p in people}
     seen = {r["person"] for r in records}
     bare = [name[p["id"]] for p in people if p["id"] not in seen and p["basis"] != "зі слів"]
     nolink = [f"{name[r['person']]}: {r['event']}" for r in records if not r.get("url")]
+    docs = {i: documents([r for r in records if r["person"] == i]) for i in name}
+    loose = []
+    for f in families:
+        parents = [f[k] for k in ("husband", "wife") if f[k]]
+        pairs = [tuple(parents)] if len(parents) == 2 else []
+        pairs += [(p, c) for c in f["children"].split() for p in parents]
+        loose += [f"{name[a]} – {name[b]}" for a, b in pairs if seen & {a, b} and not docs[a] & docs[b]]
     return [f"{title} – {len(rows)}: " + "; ".join(rows[:20]) + ("; …" if len(rows) > 20 else "")
-            for title, rows in (("Без жодного запису в records", bare), ("Записи без посилання", nolink)) if rows]
+            for title, rows in (("Без жодного запису в records", bare), ("Записи без посилання", nolink),
+                                ("Зв'язки без спільного запису", loose)) if rows]
 
 
 def build(people, families, records=()):
@@ -179,7 +201,7 @@ def main():
     with open(a.out, "w", encoding="utf-8") as f:
         f.write(build(people, families, records))
     print(f"{a.out}: {len(people)} осіб, {len(families)} родин" + (f", {len(records)} записів у книгах" if a.records else ""))
-    for line in gaps(people, records):
+    for line in gaps(people, families, records):
         print(line)
 
 
