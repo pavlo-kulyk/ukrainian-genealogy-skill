@@ -1,0 +1,9 @@
+/* Вибір людини на сторінці-файлі (graph_pick.js) */
+.ft-graph-node .ft-card { cursor: pointer; }
+.ft-graph-node.is-picked { z-index: 3; }
+.ft-graph-node.is-picked .ft-card { outline: 5px solid #d97706; outline-offset: 3px; }
+.ft-graph-tools .ft-pick-go { background: #d97706; border-color: #d97706; color: #fff; }
+.ft-graph-tools .ft-pick-go:hover, .ft-graph-tools .ft-pick-go:focus-visible { background: #b45309; border-color: #b45309; }
+.ft-graph-tools .ft-pick-go[hidden] { display: none; }
+tr.is-picked > td, .ft-people--records tr.is-picked > td.ft-who { background: #fef3c7; }
+tr.is-picked:focus { outline: none; }

@@ -637,8 +637,8 @@ def render_graph_html(result: GraphResult, *, title: str | None = None, standalo
         f"<h2>Усі особи</h2>{table}{extra}{sources}"
         '<footer class="muted small">Дерево побудовано кодом rodyna.</footer></div>'
     )
-    css = PAGE_CSS + _asset("family_tree.css") + (records.CSS if rec_head else "")
-    js = _asset("family_tree.js")
+    css = PAGE_CSS + _asset("family_tree.css") + (records.CSS if rec_head else "") + _asset("graph_pick.css")
+    js = _asset("family_tree.js") + _asset("graph_pick.js")      # graph_pick: вибір картки й перехід до таблиці
     # значки «+N» розгортають дерево навколо своєї людини
     views = views_html(result, build_graph, graph_stage_html)
     if not standalone:

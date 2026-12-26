@@ -101,16 +101,18 @@ def head_html(people: list[dict]) -> str:
 
 def rows_html(person_cells: list[tuple[str, str]], person: dict, wide: bool, after: list[tuple[str, str]] = ()) -> str:
     """Рядки таблиці про людину: ``person_cells`` – (атрибути, вміст) спільних клітинок, далі рядок на
-    кожен запис; ``after`` – спільні клітинки після реквізитів (довга примітка, щоб не відсувала їх за край)."""
+    кожен запис; ``after`` – спільні клітинки після реквізитів (довга примітка, щоб не відсувала їх за край).
+    ``data-person`` – за ним кнопка над деревом знаходить рядок вибраної людини (graph_pick.js)."""
+    row = f'<tr data-person="{escape(str(person["id"]), quote=True)}">' if person.get("id") else "<tr>"
     recs = of(person) if wide else []
     span = f' rowspan="{len(recs)}"' if len(recs) > 1 else ""
     first, last = ("".join(f"<td{attrs}{span}>{body}</td>" for attrs, body in cells) for cells in (person_cells, after))
     if not wide:
-        return f"<tr>{first}{last}</tr>"
+        return f"{row}{first}{last}</tr>"
     blank = "<td></td>" * (len(COLUMNS) + 1)
     lines = [f"<td>{link_html(r)}</td>" + "".join(f'<td class="small ft-{k}">{escape(r.get(k, ""))}</td>' for k, _ in COLUMNS)
              for r in recs] or [blank]
-    return "".join(f"<tr>{first if n == 0 else ''}{line}{last if n == 0 else ''}</tr>" for n, line in enumerate(lines))
+    return "".join(f"{row}{first if n == 0 else ''}{line}{last if n == 0 else ''}</tr>" for n, line in enumerate(lines))
 
 
 CSS = """
