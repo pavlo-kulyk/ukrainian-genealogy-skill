@@ -47,6 +47,12 @@ def build_views(result, build, stage_html, *, limit: int | None = None) -> dict[
     return views
 
 
+def widest(result, build, *, limit: int | None = None) -> str:
+    """Людина, від якої на полотні видно найбільше карток: з неї відкривають загальне дерево."""
+    views = build_views(result, build, lambda graph: len(graph["cards"]), limit=limit)
+    return max(views, key=views.get) if views else result.input.focus
+
+
 def views_html(result, build, stage_html, *, limit: int | None = None) -> str:
     """Готовий шматок сторінки: стиснуті полотна, стилі й скрипт. Порожньо, якщо розгортати нічого."""
     views = build_views(result, build, stage_html, limit=limit)

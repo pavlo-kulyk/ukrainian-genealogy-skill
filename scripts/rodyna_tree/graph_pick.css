@@ -7,3 +7,7 @@
 .ft-graph-tools .ft-pick-go[hidden] { display: none; }
 tr.is-picked > td, .ft-people--records tr.is-picked > td.ft-who { background: #fef3c7; }
 tr.is-picked:focus { outline: none; }
+.ft-who button { padding: 0; border: 0; background: none; font: inherit; text-align: left; color: #0f766e; cursor: pointer; text-decoration: underline; text-decoration-color: #99c9c4; text-underline-offset: 3px; }
+.ft-who button:hover, .ft-who button:focus-visible { color: #115e59; text-decoration-color: currentColor; }
+.ft-who a::after { content: " ↗"; }
+[data-ft-rel-who] { display: block; font-weight: 400; }

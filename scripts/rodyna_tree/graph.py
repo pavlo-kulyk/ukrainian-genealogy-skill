@@ -583,8 +583,18 @@ def _e(value) -> str:
     return escape("" if value is None else str(value), quote=True)
 
 
-def render_graph_html(result: GraphResult, *, title: str | None = None, standalone: bool = True) -> str:
+def relation_labels(idx: _Index, focus: str) -> dict[str, str]:
+    """Спорідненість усіх, хто пов'язаний із ``focus``, щодо цієї людини."""
+    return {pid: relation_label(idx, focus, pid, *path) + (" (?)" if idx.g.people[pid].uncertain else "")
+            for pid, path in _paths_from(idx, focus).items()}
+
+
+def render_graph_html(result: GraphResult, *, title: str | None = None, standalone: bool = True,
+                      general: bool = False, after_tree: str = "") -> str:
+    """Сторінка-файл. ``general`` – загальне дерево, не прив'язане до людини: спершу нікого не вибрано,
+    спорідненість з'являється щодо тієї, на яку натиснули. ``after_tree`` – готовий HTML просто під деревом."""
     from . import records
+    from .graph_relations import relations_html
     from .graph_views import views_html
     from .render import PAGE_CSS, _asset, graph_html, graph_stage_html
 
@@ -595,15 +605,16 @@ def render_graph_html(result: GraphResult, *, title: str | None = None, standalo
     keys = records.check_keys(result.people)            # за ними зберігаються відмітки перевірки (checks.py)
     for p in sorted(result.people, key=lambda x: (x["generation"], x["name"])):
         name = _e(p["name"] or "невідомо")
+        name = f'<button type="button" title="Показати в дереві">{name}</button>'     # перехід – graph_pick.js
         if p.get("url"):
-            name = f'<a href="{_e(p["url"])}" target="_blank" rel="noopener">{name}</a>'
+            name += f' <a href="{_e(p["url"])}" target="_blank" rel="noopener" aria-label="Сторінка особи"></a>'
         rows.append(records.rows_html([
-            (' class="ft-who"', name), ("", _e(p["relation"])), ("", _e(p.get("years")))], p, bool(rec_head), [
+            (' class="ft-who"', name), (' class="ft-relation"', "" if general else _e(p["relation"])), ("", _e(p.get("years")))], p, bool(rec_head), [
             (' class="small ft-note"', _e(p.get("note"))), (' class="small"', _e(", ".join(p.get("sources") or [])))],
             keys[p["id"]]))
     table = (
         f'<div class="panel" style="padding:0;"><table{" class=ft-people--records" if rec_head else ""}><thead><tr>'
-        "<th>Особа</th><th>Спорідненість</th><th>Роки</th>"
+        "<th>Особа</th><th>Спорідненість <span data-ft-rel-who></span></th><th>Роки</th>"
         f"{rec_head}<th>Примітка</th><th>Оцінка</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
     )
     extra = ""
@@ -631,11 +642,12 @@ def render_graph_html(result: GraphResult, *, title: str | None = None, standalo
             for k, v in g.sources.items()
         )
         sources = f'<h2>Джерела</h2><ul class="small">{items}</ul>'
+    start = "" if general else g.focus
     body = (
         f'<div class="page"><h1>{_e(heading)}</h1>'
-        f'<p class="muted small">Осіб у дереві: {len(result.people)}. Спорідненість – щодо головної особи '
-        "(виділена картка). «(?)» – зв'язок із батьками є припущенням.</p>"
-        f'<div class="ft-wrap">{graph_html(result.graph)}</div>'
+        f'<p class="muted small">Осіб у дереві: {len(result.people)}. Спорідненість рахується щодо вибраної людини: '
+        "натисніть її картку в дереві або ім'я в таблиці. «(?)» – зв'язок із батьками є припущенням.</p>"
+        f'<div class="ft-wrap" data-start="{_e(start)}" data-person="{_e(start)}">{graph_html(result.graph)}</div>{after_tree}'
         f"<h2>Усі особи</h2>{table}{extra}{sources}"
         '<footer class="muted small">Дерево побудовано кодом rodyna.</footer></div>'
     )
@@ -646,6 +658,8 @@ def render_graph_html(result: GraphResult, *, title: str | None = None, standalo
         js += _asset("graph_check.js")
     # значки «+N» розгортають дерево навколо своєї людини
     views = views_html(result, build_graph, graph_stage_html)
+    idx = _Index(g)
+    views = relations_html([p["id"] for p in result.people], lambda pid: relation_labels(idx, pid), start=g.focus) + views
     if not standalone:
         return f"<style>{css}</style>{body}<script>{js}</script>{views}"
     return (

@@ -36,6 +36,8 @@
 
     const trail = [];
     let current = data.start;
+    const firstPerson = wrap.dataset.start || '';          // порожньо – загальне дерево, спершу нікого не вибрано
+    const remember = () => trail.push({ view: current, person: wrap.dataset.person || '' });
     const graph = () => wrap.querySelector('[data-ft-graph]');
     const scale = () => Number(graph().dataset.scale || 1);
 
@@ -58,8 +60,8 @@
       wrap.scrollTop += r.top + p.y * k - m.y;
     }
     function centerPerson() {
-      const card = wrap.querySelector('.ft-card.self');
-      const node = card && card.closest('.ft-graph-node');
+      const at = (id) => id && wrap.querySelector('.ft-graph-node[data-node-id="' + CSS.escape(id) + '"]');
+      const node = at(wrap.dataset.person) || at(current);
       if (node) lookAt({ x: node.offsetLeft + node.offsetWidth / 2, y: node.offsetTop + node.offsetHeight / 2 });
     }
 
@@ -77,17 +79,18 @@
         b.title = old.title;
         b.textContent = old.textContent;
         b.setAttribute('aria-label', 'Розгорнути дерево: ' + data.names[id] + ', сховано ' + old.textContent.replace('+', ''));
-        b.addEventListener('click', () => { trail.push(current); show(id); });
+        b.addEventListener('click', () => { remember(); show(id, id); });
         old.replaceWith(b);
       });
     }
     function status() {
       back.hidden = !trail.length;
-      home.hidden = current === data.start;
-      label.textContent = 'У центрі: ' + data.names[current];
+      home.hidden = current === data.start && (wrap.dataset.person || '') === firstPerson;
+      label.textContent = wrap.dataset.person ? 'Спорідненість щодо: ' + wrap.dataset.personName
+        : 'Натисніть людину, щоб побачити спорідненість щодо неї';
     }
 
-    function show(id) {
+    function show(id, person) {
       const k = scale();
       const box = document.createElement('template');
       box.innerHTML = data.views[id];
@@ -95,14 +98,32 @@
       current = id;
       ftSetGraphScale(wrap, k, 'manual');
       badges();
+      wrap.ftPick(person);
       status();
       centerPerson();
       wrap.focus({ preventScroll: true });
     }
 
+    // Полотно, де є картка цієї людини: її власне або перше, на якому вона стоїть. Немає такого – false.
+    wrap.ftOpen = (id) => {
+      const mark = 'data-node-id="' + id.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"';
+      const view = data.views[id] ? id : Object.keys(data.views).find((v) => data.views[v].includes(mark));
+      if (!view) {
+        label.textContent = 'Картки цієї людини сторінка не містить: побудуйте дерево від неї.';
+        return false;
+      }
+      remember();
+      show(view, id);
+      return true;
+    };
+    wrap.addEventListener('ft-person', status);
+
     wrap.tabIndex = -1;
-    back.addEventListener('click', () => { if (trail.length) show(trail.pop()); });
-    home.addEventListener('click', () => { trail.length = 0; show(data.start); });
+    back.addEventListener('click', () => {
+      const last = trail.pop();
+      if (last) show(last.view, last.person);
+    });
+    home.addEventListener('click', () => { trail.length = 0; show(data.start, firstPerson); });
 
     // Масштаб змінюється навколо середини вікна, а не від кута полотна.
     let kept = null;

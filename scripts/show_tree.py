@@ -2,11 +2,13 @@
 """Показує дослідницьке дерево: з файлу GEDCOM робить одну сторінку HTML, що працює без інтернету.
 
 show_tree.py research.ged tree.html [--focus P1] [--all] [--title "..."] [--hide-living] [--force]
---focus        головна особа (код з таблиці людей або GEDCOM); інакше перша у файлі
+--focus        від кого рахувати спорідненість спочатку (код з таблиці людей або GEDCOM). Без цього дерево загальне:
+               спершу нікого не вибрано. На сторінці спорідненість перераховується щодо будь-якої вибраної людини
 --all          усі люди на полотні; без цього віддалені гілки сховано за значком «+N»
 --hide-living  людей, які можуть бути живі, показати без імені, дат і приміток
 Натиснути «+N» – дерево розгорнеться навколо цієї людини, і вона стане посередині.
-На сторінці є кнопки, що зберігають усе дерево як GED, JSON або таблицю CSV.
+Натиснути ім'я в таблиці – сторінка плавно перейде до картки цієї людини.
+Під деревом є кнопки, що зберігають усе дерево як GED, JSON або таблицю CSV.
 Вхідний файл не змінюється, нікуди в мережу нічого не надсилається.
 """
 import argparse
@@ -17,7 +19,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from rodyna_tree import export, gedcom_import, graph  # noqa: E402
+from rodyna_tree import export, gedcom_import, graph, graph_views  # noqa: E402
 
 LIMIT = 1500
 LIFE = 110
@@ -83,10 +85,13 @@ def main():
     if o.all and len(ids) > LIMIT:
         sys.exit(f"--all показує не більше {LIMIT} людей, у файлі {len(ids)}; вибери --focus")
     result = graph.build_graph(data, show_all=ids if o.all else None)
+    if not o.focus and not o.all:  # загальне дерево відкриваємо там, де видно найбільше людей
+        data["focus"] = graph_views.widest(result, graph.build_graph)
+        result = graph.build_graph(data)
     with open(o.html, "w", encoding="utf-8") as f:
-        page = graph.render_graph_html(result, title=o.title)
         name = os.path.splitext(os.path.basename(o.html))[0]
-        f.write(page.replace("</h1>", "</h1>" + export.buttons(kept, name, grades), 1))
+        f.write(graph.render_graph_html(result, title=o.title, general=not o.focus,
+                                        after_tree=export.buttons(kept, name, grades)))
     away = 0 if o.all else len(result.graph.get("hidden") or [])
     print(f"{o.html}: людей {len(ids)}, за значками «+N» {away}, "
           f"без зв'язку з головною особою {len(result.unreachable)}, приховано як можливо живих {len(hidden)}")
