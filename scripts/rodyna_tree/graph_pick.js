@@ -1,5 +1,5 @@
 /*
- * Вибір людини на сторінці-файлі: натиснута картка виділяється, спорідненість рахується щодо неї
+ * Вибір людини на сторінці-файлі: натиснута картка стає темнішою, спорідненість рахується щодо неї
  * (graph_relations.js), а вгорі з'являється кнопка до рядка цієї людини в таблиці «Усі особи».
  * І навпаки: натиснуте ім'я в таблиці плавно переносить до картки (рядки мають data-person).
  * Вибрана людина – у wrap.dataset.person; про зміну каже подія «ft-person».
@@ -57,6 +57,7 @@
       wrap.querySelectorAll('.ft-graph-node').forEach((node) => {
         const on = picked !== null && personOf(node) === picked;
         node.classList.toggle('is-picked', on);
+        node.querySelector('.ft-card').classList.toggle('self', on);   // темніший колір – завжди у вибраної людини
         if (on) name = node.querySelector('.ft-name').textContent;
       });
       go.hidden = !name || !rowsOf(picked).length;
