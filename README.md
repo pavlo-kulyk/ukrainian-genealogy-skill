@@ -6,6 +6,8 @@
 
 ## Що він уміє
 
+- Починати з анкети: що родина вже знає про людину, батьків, дідусів і бабусь. З неї відразу складається стартове дерево.
+- Визначати, до якої губернії та повіту належало село і в якому архіві шукати його книги, навіть якщо нині це інша область.
 - Знаходити запис, якого **немає в індексі**: через односельців вийти на потрібну книгу і прочитати її повністю.
 - Перевіряти за каталогом ЦДІАК, які книги потрібного села збереглися і за які роки.
 - Відрізняти індекс від оригіналу й ставити кожному висновку оцінку: від ДОВЕДЕНО до СПРОСТОВАНО.
@@ -25,6 +27,8 @@ git clone https://github.com/pavlo-kulyk/ukrainian-genealogy-skill ~/.claude/ski
 
 ## Як користуватися
 
+> Шукаю предків моєї бабусі. Вона народилася 1931 року на Житомирщині, її батька звали Петро. З чого почати?
+
 > Чи є запис про народження Петра, сина Степана, із села такого-то, близько 1816 року?
 
 > Опиши цей запис для профілю в дереві.
@@ -36,6 +40,8 @@ git clone https://github.com/pavlo-kulyk/ukrainian-genealogy-skill ~/.claude/ski
 | Файл | Про що |
 |---|---|
 | [SKILL.md](SKILL.md) | Правила, порядок роботи, оцінки, формат опису |
+| [references/intake.md](references/intake.md) | Що запитати на початку і як скласти стартове дерево |
+| [references/territories.md](references/territories.md) | Губернії, повіти, нинішні області та архіви |
 | [references/index-to-original.md](references/index-to-original.md) | Як знайти запис, якого немає в індексі |
 | [references/sources.md](references/sources.md) | Фонди, колекції, особливості джерел |
 | [references/reading-records.md](references/reading-records.md) | Як читати метрику й перевіряти збіг |
@@ -72,7 +78,7 @@ git clone https://github.com/pavlo-kulyk/ukrainian-genealogy-skill ~/.claude/ski
 
 An agent skill for finding ancestors in Ukrainian archival records: Orthodox parish registers, confession lists, the 1897 census and Greek Catholic registers of Galicia. It grew out of real research on one family tree.
 
-It teaches an AI assistant to find records that the index misses (locate the register through indexed neighbours, then read the whole year), to keep index and original apart, to grade every conclusion, to cross-check each person's age across birth, marriage, children's births and death, to keep namesakes separate, to store finds in a research tree apart from the main one, and to draw that tree as a single offline HTML page. Other researchers' notes are collected separately in `community/`. The instructions are in Ukrainian; assistants answer in the user's language.
+It starts from what the family already knows, builds a first tree from it, and maps modern places to historical governorates, counties and the archives that hold their books. It teaches an AI assistant to find records that the index misses (locate the register through indexed neighbours, then read the whole year), to keep index and original apart, to grade every conclusion, to cross-check each person's age across birth, marriage, children's births and death, to keep namesakes separate, to store finds in a research tree apart from the main one, and to draw that tree as a single offline HTML page. Other researchers' notes are collected separately in `community/`. The instructions are in Ukrainian; assistants answer in the user's language.
 
 Tested mostly on Radomyshl county of Kyiv Governorate and a few villages near Lviv. All examples are fictional. Install with the `git clone` command above.
 

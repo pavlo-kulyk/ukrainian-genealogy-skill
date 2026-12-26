@@ -18,7 +18,7 @@ from rodyna_tree import gedcom_import, graph  # noqa: E402
 
 LIMIT = 1500
 LIFE = 110
-GRADE = re.compile(r"(ДОВЕДЕНО|ЙМОВІРНО|МОЖЛИВО|НЕ ВИРІШЕНО|СПРОСТОВАНО)(?:, (?:оригінал|індекс))?")
+GRADE = re.compile(r"(ДОВЕДЕНО|ЙМОВІРНО|МОЖЛИВО|НЕ ВИРІШЕНО|СПРОСТОВАНО)(?:, (?:оригінал|індекс|зі слів))?")
 
 
 def year(value):

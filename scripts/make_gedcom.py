@@ -2,7 +2,8 @@
 """Збирає окреме дослідницьке дерево GEDCOM 5.5.1 з двох таблиць CSV.
 
 make_gedcom.py people.csv families.csv out.ged
-Кожна людина мусить мати оцінку, основу (оригінал або індекс) і джерело.
+Кожна людина мусить мати оцінку, основу (оригінал, індекс або зі слів) і джерело.
+Відомості зі слів не можуть мати оцінки ДОВЕДЕНО.
 Вхідні файли не змінюються. Наявний вихідний файл перезаписується лише з --force.
 """
 import argparse
@@ -12,7 +13,7 @@ import re
 import sys
 
 GRADES = {"ДОВЕДЕНО", "ЙМОВІРНО", "МОЖЛИВО", "НЕ ВИРІШЕНО", "СПРОСТОВАНО"}
-BASES = {"оригінал", "індекс"}
+BASES = {"оригінал", "індекс", "зі слів"}
 MON = "JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC"
 DAY = rf"(?:(?:\d{{1,2}} )?(?:{MON}) )?\d{{4}}"
 DATE = re.compile(rf"(?:(?:ABT|BEF|AFT|EST|CAL) )?{DAY}|BET {DAY} AND {DAY}")
@@ -58,7 +59,9 @@ def check(people, families):
         if p["grade"] not in GRADES:
             err.append(f"{w}: немає або невідома оцінка")
         if p["basis"] not in BASES:
-            err.append(f"{w}: basis має бути «оригінал» або «індекс»")
+            err.append(f"{w}: basis має бути «оригінал», «індекс» або «зі слів»")
+        if p["basis"] == "зі слів" and p["grade"] == "ДОВЕДЕНО":
+            err.append(f"{w}: зі слів не можна ставити ДОВЕДЕНО")
         if not p["source"]:
             err.append(f"{w}: немає джерела")
         for k in ("birth", "death"):
