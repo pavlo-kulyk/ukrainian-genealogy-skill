@@ -592,13 +592,15 @@ def render_graph_html(result: GraphResult, *, title: str | None = None, standalo
     heading = title or g.title or "Родинне дерево"
     rows = []
     rec_head = records.head_html(result.people)         # реквізити книг – лише коли вони є
+    keys = records.check_keys(result.people)            # за ними зберігаються відмітки перевірки (checks.py)
     for p in sorted(result.people, key=lambda x: (x["generation"], x["name"])):
         name = _e(p["name"] or "невідомо")
         if p.get("url"):
             name = f'<a href="{_e(p["url"])}" target="_blank" rel="noopener">{name}</a>'
         rows.append(records.rows_html([
             (' class="ft-who"', name), ("", _e(p["relation"])), ("", _e(p.get("years")))], p, bool(rec_head), [
-            (' class="small ft-note"', _e(p.get("note"))), (' class="small"', _e(", ".join(p.get("sources") or [])))]))
+            (' class="small ft-note"', _e(p.get("note"))), (' class="small"', _e(", ".join(p.get("sources") or [])))],
+            keys[p["id"]]))
     table = (
         f'<div class="panel" style="padding:0;"><table{" class=ft-people--records" if rec_head else ""}><thead><tr>'
         "<th>Особа</th><th>Спорідненість</th><th>Роки</th>"
@@ -637,8 +639,11 @@ def render_graph_html(result: GraphResult, *, title: str | None = None, standalo
         f"<h2>Усі особи</h2>{table}{extra}{sources}"
         '<footer class="muted small">Дерево побудовано кодом rodyna.</footer></div>'
     )
-    css = PAGE_CSS + _asset("family_tree.css") + (records.CSS if rec_head else "") + _asset("graph_pick.css")
+    css = PAGE_CSS + _asset("family_tree.css") + _asset("graph_pick.css")
     js = _asset("family_tree.js") + _asset("graph_pick.js")      # graph_pick: вибір картки й перехід до таблиці
+    if rec_head:                                        # graph_check: відмітки перевірки кожного запису
+        css += records.CSS + _asset("graph_check.css")
+        js += _asset("graph_check.js")
     # значки «+N» розгортають дерево навколо своєї людини
     views = views_html(result, build_graph, graph_stage_html)
     if not standalone:

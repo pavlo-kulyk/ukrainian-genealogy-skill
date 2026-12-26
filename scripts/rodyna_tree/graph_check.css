@@ -1,0 +1,15 @@
+/* Перевірка записів людиною: кнопки в таблиці й лінія під карткою (graph_check.js) */
+.ft-check-bar { position: absolute; left: 0; right: 0; bottom: -14px; height: 5px; display: flex; overflow: hidden; border-radius: 3px; background: #a8b3c2; }
+.ft-check-bar i { display: block; height: 100%; }
+.ft-check-bar .is-ok { background: #16a34a; }
+.ft-check-bar .is-no { background: #dc2626; }
+.ft-people--records td.ft-check { white-space: nowrap; }
+.ft-check button { width: 32px; height: 32px; margin-right: 4px; padding: 0; font-family: inherit; font-size: 16px; font-weight: 700; line-height: 1; color: #64748b; background: #fff; border: 1px solid #94a3b8; border-radius: 6px; cursor: pointer; }
+.ft-check button:disabled { cursor: not-allowed; opacity: .5; }
+.ft-check button.is-ok:not(:disabled):hover { color: #15803d; border-color: #15803d; }
+.ft-check button.is-no:not(:disabled):hover { color: #b91c1c; border-color: #b91c1c; }
+.ft-check button.is-ok[aria-pressed="true"] { color: #fff; background: #15803d; border-color: #15803d; }
+.ft-check button.is-no[aria-pressed="true"] { color: #fff; background: #b91c1c; border-color: #b91c1c; }
+td.ft-check[data-state="no"] ~ td.ft-event { text-decoration: line-through; }
+.ft-check-status { margin: 8px 0; }
+.ft-check-status.is-off { padding: 8px 12px; border: 1px solid #f59e0b; border-radius: 8px; background: #fffbeb; color: #78350f; }

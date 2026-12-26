@@ -15,6 +15,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from html import escape
 
@@ -92,16 +93,45 @@ def link_html(r: dict) -> str:
             f'{_PICTURE if is_image(url) else _PAGE}</svg></a>')
 
 
+def check_keys(people: list[dict]) -> dict[str, list[str]]:
+    """Ключі, за якими зберігаються відмітки перевірки (checks.py): {код особи: ключ кожного її запису}.
+
+    Ключ – з імені, події й посилання (без посилання – з реквізитів), а не з коду особи: після перебудови дерева
+    коди можуть зсунутися, і відмітка дісталася б іншій людині. Тезок з одного документа розрізняють роки, а
+    якщо й вони однакові – код. Змінилося посилання чи подія – запис треба перевірити знову."""
+    def digest(*parts) -> str:
+        return hashlib.sha256("\x1f".join(str(x or "") for x in parts).encode("utf-8")).hexdigest()[:20]
+
+    levels = []
+    for extra in ((), ("years",), ("years", "id")):
+        keys, owners = {}, {}
+        for p in people:
+            keys[p.get("id")] = [
+                digest(p.get("name"), r.get("event"), *([r["url"]] if r.get("url") else [r.get(k) for k in KEYS[1:-2]]),
+                       *(p.get(k) for k in extra)) for r in of(p)]
+            for key in keys[p.get("id")]:
+                owners.setdefault(key, set()).add(p.get("id"))
+        levels.append((keys, owners))
+    out = {}
+    for p in people:
+        i = p.get("id")
+        out[i] = [next((keys[i][n] for keys, owners in levels if len(owners[keys[i][n]]) == 1), levels[-1][0][i][n])
+                  for n in range(len(levels[0][0][i]))]
+    return out
+
+
 def head_html(people: list[dict]) -> str:
     """Заголовки додаткових стовпців; порожньо, якщо в жодної людини реквізитів немає."""
     if not any(of(p) for p in people):
         return ""
-    return "<th>Запис</th>" + "".join(f"<th>{t}</th>" for _, t in COLUMNS)
+    return "<th>Перевірка</th><th>Запис</th>" + "".join(f"<th>{t}</th>" for _, t in COLUMNS)
 
 
-def rows_html(person_cells: list[tuple[str, str]], person: dict, wide: bool, after: list[tuple[str, str]] = ()) -> str:
+def rows_html(person_cells: list[tuple[str, str]], person: dict, wide: bool, after: list[tuple[str, str]] = (),
+              keys: list[str] = ()) -> str:
     """Рядки таблиці про людину: ``person_cells`` – (атрибути, вміст) спільних клітинок, далі рядок на
     кожен запис; ``after`` – спільні клітинки після реквізитів (довга примітка, щоб не відсувала їх за край).
+    ``keys`` – ключі відміток перевірки (``check_keys``), кнопки в клітинку ставить graph_check.js.
     ``data-person`` – за ним кнопка над деревом знаходить рядок вибраної людини (graph_pick.js)."""
     row = f'<tr data-person="{escape(str(person["id"]), quote=True)}">' if person.get("id") else "<tr>"
     recs = of(person) if wide else []
@@ -109,9 +139,10 @@ def rows_html(person_cells: list[tuple[str, str]], person: dict, wide: bool, aft
     first, last = ("".join(f"<td{attrs}{span}>{body}</td>" for attrs, body in cells) for cells in (person_cells, after))
     if not wide:
         return f"{row}{first}{last}</tr>"
-    blank = "<td></td>" * (len(COLUMNS) + 1)
-    lines = [f"<td>{link_html(r)}</td>" + "".join(f'<td class="small ft-{k}">{escape(r.get(k, ""))}</td>' for k, _ in COLUMNS)
-             for r in recs] or [blank]
+    blank = "<td></td>" * (len(COLUMNS) + 2)
+    checks = [f'<td class="ft-check" data-check="{k}"></td>' for k in keys] or ["<td></td>"] * len(recs)
+    lines = [f"{check}<td>{link_html(r)}</td>" + "".join(f'<td class="small ft-{k}">{escape(r.get(k, ""))}</td>' for k, _ in COLUMNS)
+             for check, r in zip(checks, recs)] or [blank]
     return "".join(f"{row}{first if n == 0 else ''}{line}{last if n == 0 else ''}</tr>" for n, line in enumerate(lines))
 
 
