@@ -33,6 +33,7 @@ import math
 import re
 from collections import defaultdict
 
+from . import compact
 from .nodes import Tree
 
 COUPLE_GAP = 32         # між подружжям
@@ -45,7 +46,6 @@ TRACK_GAP = 22          # між горизонталями різних род�
 TRACK_GAP_MIN = 8       # не щільніше, коли рівнів дуже багато
 TRACKS_MAX = 260        # на стільки пікселів (не більше, поки щільність дозволяє) ширшає проміжок
 TRACK_SIDE = 12         # ближче цього кінці двох горизонталей на одній висоті зливаються в одну
-SWEEPS = 8
 UP_LIMIT = 5            # поколінь предків
 
 _YEAR = re.compile(r"(\d{4})")
@@ -694,9 +694,6 @@ def draw(tree: Tree, order, rows: dict[int, list[list[str]]], notes: dict) -> di
             for i, p in enumerate(b):
                 x[p] = left + i * (W + COUPLE_GAP) + W / 2
 
-    def center(b):
-        return (x[b[0]] + x[b[-1]]) / 2
-
     def drop_x(ps: frozenset) -> float:
         """Звідки йде вертикаль до дітей: середина лінії пари або картка «далекого» подружжя."""
         ps_ = [p for p in ps if p in x]
@@ -713,8 +710,8 @@ def draw(tree: Tree, order, rows: dict[int, list[list[str]]], notes: dict) -> di
         if len(ps) == 2 and len(ks) == 1 and ks[0] in order.ancestors and ps <= order.ancestors:
             single[ps] = ks[0]
 
-    def inner_parent(ps: frozenset, d: str) -> str:
-        h, w = sorted(ps, key=lambda p: x[p])
+    def inner_parent(ps: frozenset, d: str, spot: dict[str, int]) -> str:
+        h, w = sorted(ps, key=spot.get)
         dg, dbi = where[d]
         blk = rows[dg][dbi]
         if len(blk) > 1:
@@ -723,54 +720,50 @@ def draw(tree: Tree, order, rows: dict[int, list[list[str]]], notes: dict) -> di
             left_member = d in order.paternal
         return w if left_member else h
 
-    def child_target(b) -> float | None:
-        members = set(b)
-        vals = []
-        for ps, ks in kids.items():
-            if not ps & members or any(p not in x for p in ps):
-                continue
-            ks = [k for k in ks if k in x]
-            if not ks:
-                continue
-            if ps in single:
-                d = single[ps]
-                vals.append(center(b) + (x[d] - x[inner_parent(ps, d)]))
-                continue
-            lo, hi = min(x[k] for k in ks), max(x[k] for k in ks)
-            vals.append(center(b) + ((lo + hi) / 2 - drop_x(ps)))
-        return sum(vals) / len(vals) if vals else None
+    # усе полотно розв'язуємо одразу (compact.py): прохід за проходом широкі родини не сходилися
+    # й роз'їжджалися – діти однієї пари опинялися за тисячі пікселів одне від одного
+    blocks = [b for g in gens for b in rows[g]]
+    at: dict[str, tuple[int, float]] = {}                 # особа → (номер блоку, зсув від його центру)
+    for n, b in enumerate(blocks):
+        for i, p in enumerate(b):
+            at[p] = (n, i * (W + COUPLE_GAP) + W / 2 - width(b) / 2)
 
-    def parent_target(b) -> float | None:
-        vals = []
-        for p in b:
-            ps = frozenset(q for q in parents.get(p, []) if q in x)
-            if not ps:
-                continue
-            sibs = [k for k in kids.get(frozenset(parents.get(p, [])), []) if k in x]
-            lo, hi = min(x[k] for k in sibs), max(x[k] for k in sibs)
-            vals.append(center(b) + (drop_x(ps) - (lo + hi) / 2))
-        return sum(vals) / len(vals) if vals else None
+    def expr(*parts: tuple[str, float]) -> tuple[dict[int, float], float]:
+        coef: dict[int, float] = defaultdict(float)
+        const = 0.0
+        for p, k in parts:
+            coef[at[p][0]] += k
+            const += k * at[p][1]
+        return {n: k for n, k in coef.items() if k}, const
 
+    def drop(ps: frozenset, k: float) -> list[tuple[str, float]]:
+        """Те саме, що drop_x, – як сума місць карток."""
+        ps_ = sorted(p for p in ps if p in at)
+        far = order.far.get(frozenset(ps_)) if len(ps_) > 1 else None
+        return [(far, k)] if far else [(p, k / len(ps_)) for p in ps_]
+
+    centers, pulls = [], []
+    spot = {p: i for g in gens for i, p in enumerate(p for b in rows[g] for p in b)}
+    for ps, ks in kids.items():
+        ks = sorted((k for k in ks if k in at), key=spot.get)
+        if not ks or not any(p in at for p in ps):
+            continue
+        if ps in single and all(p in at for p in ps):
+            centers.append(expr((ks[0], 1.0), (inner_parent(ps, ks[0], spot), -1.0)))
+            continue
+        # батьки, що стоять нарізно (шлюб між родичами), не центруються: середина між ними – на чужому місці
+        if len({at[p][0] for p, _ in drop(ps, 1.0)}) == 1:
+            centers.append(expr((ks[0], 0.5), (ks[-1], 0.5), *drop(ps, -1.0)))
+        pulls += [(*expr((k, 1.0), *drop(ps, -1.0)), 1 / len(ks)) for k in ks]
+    # друга й наступні дружини – біля чоловіка
+    for pair in sorted(spouse_pairs, key=sorted):
+        a, b = sorted(pair)
+        if a in at and b in at and at[a][0] != at[b][0]:
+            pulls.append((*expr((a, 1.0), (b, -1.0)), 1.0))
+    middles = iter(compact.solve([[width(b) for b in rows[g]] for g in gens], [row_gaps[g] for g in gens],
+                                 centers, pulls))
     for g in gens:
-        acc, des = 0.0, []
-        for b, gp in zip(rows[g], row_gaps[g]):
-            acc += gp
-            des.append(acc + width(b) / 2)
-            acc += width(b)
-        place(g, des)
-    for sweep in range(SWEEPS):
-        for g in reversed(gens):                  # знизу вгору: батьки над дітьми
-            place(g, [t if (t := child_target(b)) is not None else center(b) for b in rows[g]])
-        if sweep == SWEEPS - 1:
-            break
-        for g in gens:                            # згори вниз: бездітні – під своїми батьками
-            des = []
-            for b in rows[g]:
-                t = child_target(b)
-                if t is None:
-                    t = parent_target(b)
-                des.append(center(b) if t is None else t)
-            place(g, des)
+        place(g, [next(middles) for _ in rows[g]])
 
     min_x = min(x.values()) - W / 2
     levels, extra_gap = _tracks(kids, x, {p: g for p, (g, _) in where.items()}, drop_x)
