@@ -5,16 +5,18 @@ show_tree.py research.ged tree.html [--focus P1] [--all] [--title "..."] [--hide
 --focus        головна особа (код з таблиці людей або GEDCOM); інакше перша у файлі
 --all          усі люди на полотні; без цього віддалені гілки сховано за значком «+N»
 --hide-living  людей, які можуть бути живі, показати без імені, дат і приміток
+На сторінці є кнопки, що зберігають усе дерево як GED, JSON або таблицю CSV.
 Вхідний файл не змінюється, нікуди в мережу нічого не надсилається.
 """
 import argparse
+import copy
 import datetime
 import os
 import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from rodyna_tree import gedcom_import, graph  # noqa: E402
+from rodyna_tree import export, gedcom_import, graph  # noqa: E402
 
 LIMIT = 1500
 LIFE = 110
@@ -70,15 +72,20 @@ def main():
     data["people"] = [
         {**{k: p[k] for k in ("id", "sex", "parents", "spouses") if k in p}, "name": "Можливо, жива особа"}
         if p["id"] in hidden else p for p in data["people"]]
+    data["title"] = o.title
+    kept, grades = copy.deepcopy(data), {}
     for p in data["people"]:  # оцінку з примітки видно просто на картці
         m = GRADE.search(p.get("note") or "")
         if m:
             p["sources"] = [m[0].lower()]
+            grades[p["id"]] = m[0]
     if o.all and len(ids) > LIMIT:
         sys.exit(f"--all показує не більше {LIMIT} людей, у файлі {len(ids)}; вибери --focus")
     result = graph.build_graph(data, show_all=ids if o.all else None)
     with open(o.html, "w", encoding="utf-8") as f:
-        f.write(graph.render_graph_html(result, title=o.title))
+        page = graph.render_graph_html(result, title=o.title)
+        name = os.path.splitext(os.path.basename(o.html))[0]
+        f.write(page.replace("</h1>", "</h1>" + export.buttons(kept, name, grades), 1))
     away = 0 if o.all else len(result.graph.get("hidden") or [])
     print(f"{o.html}: людей {len(ids)}, за значками «+N» {away}, "
           f"без зв'язку з головною особою {len(result.unreachable)}, приховано як можливо живих {len(hidden)}")

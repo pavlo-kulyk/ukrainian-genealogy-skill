@@ -60,7 +60,7 @@ class Node:
                 out += c.value
             elif c.tag == "CONT":
                 out += "\n" + c.value
-        return _fix(out)
+        return _fix(out).replace("@@", "@")
 
 
 _LINE = re.compile(r"^\s*(\d+)\s+(?:(@[^@]+@)\s+)?(\S+)(?: (.*))?$")
@@ -361,6 +361,7 @@ def to_graph_data(roots: list[Node], *, title: str = "", focus: str | None = Non
                 item["place"] = f["marriage"]["place"]
             if f["divorce"].get("date"):
                 item["divorce_date"] = f["divorce"]["date"]
+                item["divorce_gdate"] = f["divorce"]["gdate"]
             spouses.append(item)
         name = display_name(names["given"], names["surname"], names["married"])
         person = {
@@ -417,10 +418,24 @@ def _date_value(ev: dict) -> str:
 
 
 def _long(level: int, tag: str, text: str) -> list[str]:
-    lines = str(text or "").splitlines() or [""]
+    lines = str(text or "").replace("@", "@@").splitlines() or [""]
     out = [f"{level} {tag} {lines[0]}".rstrip()]
     out += [f"{level + 1} CONT {ln}".rstrip() for ln in lines[1:]]
     return out
+
+
+def _details(ev: dict, level: int = 2) -> list[str]:
+    """Дата, місце, причина й примітка події."""
+    d, place = _date_value(ev), _g(ev.get("place"))
+    out = ([f"{level} DATE {d}"] if d else []) + ([f"{level} PLAC {place}"] if place else [])
+    if ev.get("cause"):
+        out.append(f"{level} CAUS {_g(ev['cause'])}")
+    if ev.get("note"):
+        out += _long(level, "NOTE", ev["note"])
+    return out
+
+
+_TAG_OF = {label: tag for tag, label in reversed(list(_FACT_TAGS.items())) if tag not in ("BIRT", "DEAT", "BURI")}
 
 
 def dumps(data: dict, *, title: str = "") -> str:
@@ -488,17 +503,24 @@ def dumps(data: dict, *, title: str = "") -> str:
             out.append(f"2 SURN {surname}")
         for m in p.get("married") or []:
             out.append(f"2 _MARNM {_g(m)}")
+        for key, tag in (("nick", "NICK"), ("suffix", "NSFX")):
+            if p.get(key):
+                out.append(f"2 {tag} {_g(p[key])}")
         out.append("1 SEX " + {"male": "M", "female": "F"}.get(p.get("sex"), "U"))
         for key, tag in (("birth", "BIRT"), ("death", "DEAT"), ("burial", "BURI")):
             ev = p.get(key) or {}
             if not ev and not (key == "death" and p.get("deceased")):
                 continue
-            d, place = _date_value(ev), _g(ev.get("place"))
-            out.append(f"1 {tag}" + ("" if (d or place) else " Y"))
-            if d:
-                out.append(f"2 DATE {d}")
-            if place:
-                out.append(f"2 PLAC {place}")
+            more = _details(ev)
+            out.append(f"1 {tag}" + ("" if more else " Y"))
+            out += more
+        for ev in p.get("facts") or []:
+            label = ev.get("type") or "Подія"
+            tag, value = _TAG_OF.get(label, "EVEN"), _g(ev.get("value")).replace("@", "@@")
+            out.append(f"1 {tag} {value}".rstrip())
+            if tag == "EVEN":
+                out.append(f"2 TYPE {_g(label)}")
+            out += _details(ev)
         if p.get("note"):
             out += _long(1, "NOTE", p["note"])
         if p.get("url"):
@@ -523,7 +545,7 @@ def dumps(data: dict, *, title: str = "") -> str:
                 if place:
                     out.append(f"2 PLAC {place}")
             if f["kind"] == "ex":
-                out.append("1 DIV Y")
+                out += ["1 DIV", "2 DATE " + (m.get("divorce_gdate") or f"({_g(m['divorce_date'])})")] if m.get("divorce_date") else ["1 DIV Y"]
             elif f["kind"] in ("partner", "affair"):
                 out.append("1 EVEN")
                 out.append("2 TYPE " + ("Partners" if f["kind"] == "partner" else "Affair"))
