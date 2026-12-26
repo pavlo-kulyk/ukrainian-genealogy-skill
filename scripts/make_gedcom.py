@@ -6,6 +6,7 @@ make_gedcom.py people.csv families.csv out.ged [--records records.csv]
 Відомості зі слів не можуть мати оцінки ДОВЕДЕНО.
 Реквізити книг – третя таблиця: person, event, book, archive, fond, opys, sprava, page, number,
 film, frame, basis, url. Рядок на кожен запис; порожні клітинки дозволено, стовпці можна пропускати.
+Наприкінці показує, у кого немає жодного запису і де бракує посилання; дерево при цьому все одно складається.
 Вхідні файли не змінюються. Наявний вихідний файл перезаписується лише з --force.
 """
 import argparse
@@ -111,6 +112,16 @@ def check_records(rows, people):
     return err
 
 
+def gaps(people, records):
+    """Чого бракує таблиці під деревом: люди без жодного запису і записи без посилання."""
+    name = {p["id"]: f"{p['given']} {p['surname']}".strip() + f" ({p['id']})" for p in people}
+    seen = {r["person"] for r in records}
+    bare = [name[p["id"]] for p in people if p["id"] not in seen and p["basis"] != "зі слів"]
+    nolink = [f"{name[r['person']]}: {r['event']}" for r in records if not r.get("url")]
+    return [f"{title} – {len(rows)}: " + "; ".join(rows[:20]) + ("; …" if len(rows) > 20 else "")
+            for title, rows in (("Без жодного запису в records", bare), ("Записи без посилання", nolink)) if rows]
+
+
 def build(people, families, records=()):
     out = ["0 HEAD", "1 SOUR ukrainian-genealogy", "1 GEDC", "2 VERS 5.5.1",
            "2 FORM LINEAGE-LINKED", "1 CHAR UTF-8", "1 SUBM @SUBM1@",
@@ -168,6 +179,8 @@ def main():
     with open(a.out, "w", encoding="utf-8") as f:
         f.write(build(people, families, records))
     print(f"{a.out}: {len(people)} осіб, {len(families)} родин" + (f", {len(records)} записів у книгах" if a.records else ""))
+    for line in gaps(people, records):
+        print(line)
 
 
 if __name__ == "__main__":
