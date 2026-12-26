@@ -1,0 +1,31 @@
+name: Поділитися досвідом або джерелом
+description: Джерело, прийом чи особливість архіву, корисні для інших дослідників
+title: "Досвід: "
+labels: ["community"]
+body:
+  - type: markdown
+    attributes:
+      value: Issue бачать усі. Не пишіть імен, дат і посилань на записи людей із вашого дерева.
+  - type: input
+    id: area
+    attributes: {label: Місцевість і роки, placeholder: "Подільська губернія, 1800–1860"}
+    validations: {required: true}
+  - type: textarea
+    id: sources
+    attributes: {label: Джерела, description: "Назва, посилання, що дає, який доступ, коли перевірено"}
+    validations: {required: true}
+  - type: textarea
+    id: worked
+    attributes: {label: Що спрацювало}
+  - type: textarea
+    id: failed
+    attributes: {label: Що не спрацювало}
+  - type: input
+    id: who
+    attributes: {label: Хто працював, placeholder: "Людина, помічник (який) або разом"}
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Перевірка
+      options:
+        - {label: "Родинних даних тут немає, і я погоджуюся на ліцензію MIT", required: true}

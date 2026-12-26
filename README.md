@@ -13,6 +13,7 @@
 - Не зливати тезок в одну людину.
 - Описувати знайдений запис українською так, щоб текст можна було вставити в профіль дерева.
 - Збирати знахідки в окреме дослідницьке дерево GEDCOM, не чіпаючи основного.
+- Показувати знайдену родину деревом: одна сторінка HTML, що працює без інтернету.
 
 ## Встановлення
 
@@ -40,8 +41,10 @@ git clone https://github.com/pavlo-kulyk/ukrainian-genealogy-skill ~/.claude/ski
 | [references/reading-records.md](references/reading-records.md) | Як читати метрику й перевіряти збіг |
 | [references/reading-whole-books.md](references/reading-whole-books.md) | Як читати книги повністю і складати з них родини |
 | [references/verification.md](references/verification.md) | Як перевірити людину й розширити дерево |
+| [references/report.md](references/report.md) | У якому порядку подавати результат |
 | [scripts/check_ages.py](scripts/check_ages.py) | Звірка віку в усіх подіях |
 | [scripts/make_gedcom.py](scripts/make_gedcom.py) | GEDCOM із таблиць CSV |
+| [scripts/show_tree.py](scripts/show_tree.py) | Дерево з GEDCOM на сторінці HTML |
 | [examples/](examples/) | Приклади з вигаданими людьми |
 
 ## Межі
@@ -51,7 +54,9 @@ git clone https://github.com/pavlo-kulyk/ukrainian-genealogy-skill ~/.claude/ski
 - ШІ помиляється в скорописі. Важливий запис перевіряйте власними очима.
 - Даних реальних родин тут немає, усі приклади вигадані.
 
-Доповнення про інші губернії та архіви вітаються: створіть issue або pull request, без даних живих людей.
+## Поділитися досвідом
+
+Джерела, прийоми й невдачі інших дослідників та їхніх помічників збираємо окремо від скіла, у теці [community/](community/README.md). Найпростіше [заповнити форму](https://github.com/pavlo-kulyk/ukrainian-genealogy-skill/issues/new?template=experience.yml). Без родинних даних.
 
 ## Автори
 
@@ -59,13 +64,15 @@ git clone https://github.com/pavlo-kulyk/ukrainian-genealogy-skill ~/.claude/ski
 
 Поштовхом був ширший скіл [sliday/genealogy-research](https://github.com/sliday/genealogy-research) (MIT), що охоплює весь світ. Тексту з нього тут не скопійовано.
 
+Дерево малює частина проєкту rodyna Павла Кулика (`scripts/rodyna_tree/`).
+
 Ліцензія: [MIT](LICENSE).
 
 ## English
 
 An agent skill for finding ancestors in Ukrainian archival records: Orthodox parish registers, confession lists, the 1897 census and Greek Catholic registers of Galicia. It grew out of real research on one family tree.
 
-It teaches an AI assistant to find records that the index misses (locate the register through indexed neighbours, then read the whole year), to keep index and original apart, to grade every conclusion, to cross-check each person's age across birth, marriage, children's births and death, to keep namesakes separate, and to store finds in a research tree apart from the main one. The instructions are in Ukrainian; assistants answer in the user's language.
+It teaches an AI assistant to find records that the index misses (locate the register through indexed neighbours, then read the whole year), to keep index and original apart, to grade every conclusion, to cross-check each person's age across birth, marriage, children's births and death, to keep namesakes separate, to store finds in a research tree apart from the main one, and to draw that tree as a single offline HTML page. Other researchers' notes are collected separately in `community/`. The instructions are in Ukrainian; assistants answer in the user's language.
 
 Tested mostly on Radomyshl county of Kyiv Governorate and a few villages near Lviv. All examples are fictional. Install with the `git clone` command above.
 

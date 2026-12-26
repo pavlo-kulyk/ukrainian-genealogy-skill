@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Показує дослідницьке дерево: з файлу GEDCOM робить одну сторінку HTML, що працює без інтернету.
+
+show_tree.py research.ged tree.html [--focus P1] [--all] [--title "..."] [--hide-living] [--force]
+--focus        головна особа (код з таблиці людей або GEDCOM); інакше перша у файлі
+--all          усі люди на полотні; без цього віддалені гілки сховано за значком «+N»
+--hide-living  людей, які можуть бути живі, показати без імені, дат і приміток
+Вхідний файл не змінюється, нікуди в мережу нічого не надсилається.
+"""
+import argparse
+import datetime
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rodyna_tree import gedcom_import, graph  # noqa: E402
+
+LIMIT = 1500
+LIFE = 110
+GRADE = re.compile(r"(ДОВЕДЕНО|ЙМОВІРНО|МОЖЛИВО|НЕ ВИРІШЕНО|СПРОСТОВАНО)(?:, (?:оригінал|індекс))?")
+
+
+def year(value):
+    m = re.search(r"\d{4}", value or "")
+    return int(m[0]) if m else None
+
+
+def maybe_living(people):
+    """Усі, про кого не видно, що вони померли або народилися понад 110 років тому."""
+    edge = datetime.date.today().year - LIFE
+    gone, queue = set(), []
+    for p in people:
+        born = year((p.get("birth") or {}).get("gdate") or p.get("years"))
+        if p.get("death") or p.get("deceased") or p.get("burial"):
+            gone.add(p["id"])
+        if born and born <= edge:
+            gone.add(p["id"])
+            queue.append(p["id"])
+    parents = {p["id"]: p.get("parents") or [] for p in people}
+    while queue:  # предки людини, що народилася так давно, теж не живі
+        for up in parents.get(queue.pop(), []):
+            if up not in gone:
+                gone.add(up)
+                queue.append(up)
+    return {p["id"] for p in people} - gone
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument("gedcom")
+    a.add_argument("html")
+    a.add_argument("--focus")
+    a.add_argument("--title", default="Дослідницьке дерево")
+    a.add_argument("--all", action="store_true")
+    a.add_argument("--hide-living", action="store_true")
+    a.add_argument("--force", action="store_true", help="перезаписати наявний файл")
+    o = a.parse_args()
+    if os.path.exists(o.html) and not o.force:
+        sys.exit(f"{o.html} вже існує; додай --force, щоб перезаписати")
+    data = gedcom_import.load(o.gedcom)
+    ids = {p["id"] for p in data["people"]}
+    if o.focus:
+        code = o.focus.strip("@")
+        found = next((c for c in (code, "I" + code) if c in ids), None)
+        if not found:
+            sys.exit(f"людини {o.focus} у файлі немає")
+        data["focus"] = found
+    hidden = maybe_living(data["people"]) if o.hide_living else set()
+    data["people"] = [
+        {**{k: p[k] for k in ("id", "sex", "parents", "spouses") if k in p}, "name": "Можливо, жива особа"}
+        if p["id"] in hidden else p for p in data["people"]]
+    for p in data["people"]:  # оцінку з примітки видно просто на картці
+        m = GRADE.search(p.get("note") or "")
+        if m:
+            p["sources"] = [m[0].lower()]
+    if o.all and len(ids) > LIMIT:
+        sys.exit(f"--all показує не більше {LIMIT} людей, у файлі {len(ids)}; вибери --focus")
+    result = graph.build_graph(data, show_all=ids if o.all else None)
+    with open(o.html, "w", encoding="utf-8") as f:
+        f.write(graph.render_graph_html(result, title=o.title))
+    away = 0 if o.all else len(result.graph.get("hidden") or [])
+    print(f"{o.html}: людей {len(ids)}, за значками «+N» {away}, "
+          f"без зв'язку з головною особою {len(result.unreachable)}, приховано як можливо живих {len(hidden)}")
+
+
+if __name__ == "__main__":
+    main()
