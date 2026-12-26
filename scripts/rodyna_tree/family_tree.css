@@ -1,5 +1,6 @@
 .ft-wrap { background: #fafafa; border: 1px solid var(--c-border); border-radius: 10px; padding: 24px; overflow: auto; }
 .ft-wrap.ft-pan-enabled {
+  overflow: hidden;   /* тачпад і коліщатко гортають сторінку, дерево рухає лише перетягування */
   cursor: grab;
   touch-action: none;
   user-select: none;
