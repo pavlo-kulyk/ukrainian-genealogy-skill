@@ -53,6 +53,8 @@ git clone https://github.com/pavlo-kulyk/ukrainian-genealogy-skill ~/.claude/ski
 | [references/reading-whole-books.md](references/reading-whole-books.md) | Як читати книги повністю і складати з них родини |
 | [references/verification.md](references/verification.md) | Як перевірити людину й розширити дерево |
 | [references/report.md](references/report.md) | У якому порядку подавати результат |
+| [scripts/fs_collect.js](scripts/fs_collect.js) | Виписка показника FamilySearch цілими книгами, у вкладці користувача |
+| [scripts/link_families.py](scripts/link_families.py) | Родини цілого села з виписок, поєднані шлюбами |
 | [scripts/check_ages.py](scripts/check_ages.py) | Звірка віку в усіх подіях |
 | [scripts/make_gedcom.py](scripts/make_gedcom.py) | GEDCOM із таблиць CSV |
 | [scripts/show_tree.py](scripts/show_tree.py) | Дерево з GEDCOM на сторінці HTML |
