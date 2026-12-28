@@ -1,0 +1,39 @@
+/* Схема зв'язку двох людей (graph_path.js) */
+.ft-path { position: sticky; left: 0; top: 0; z-index: 5; height: 0; cursor: default; user-select: text; }
+.ft-path[hidden] { display: none; }
+.ft-path-panel { padding: 12px 14px; background: #f3f6fd; border-bottom: 1px solid #8fb1f8; box-shadow: 0 6px 18px rgba(15, 23, 42, .10); }
+.ft-path-row { display: flex; align-items: end; gap: 10px; }
+.ft-path-one { position: relative; flex: 1 1 0; min-width: 0; }
+.ft-path-one label { display: block; margin-bottom: 4px; font-size: 12px; color: #475569; }
+.ft-path-one input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid #94a3b8; border-radius: 6px; background: #fff; color: var(--c-text); font: inherit; }
+.ft-path-one input:focus { outline: 2px solid #5b86e5; outline-offset: 0; border-color: #5b86e5; }
+.ft-path-one.is-next input { border-color: #5b86e5; }
+.ft-path .btn { height: 36px; flex: none; }
+.ft-path-list { position: absolute; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; max-height: 270px; overflow-y: auto; overscroll-behavior: contain; list-style: none; background: #fff; border: 1px solid #94a3b8; border-radius: 8px; box-shadow: 0 12px 30px rgba(15, 23, 42, .2); }
+.ft-path-list[hidden] { display: none; }
+.ft-path-list li { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+.ft-path-list li small { display: block; color: #64748b; }
+.ft-path-list li[aria-selected="true"] { background: #dfe9fd; }
+.ft-path-list li.is-none { color: #64748b; cursor: default; }
+.ft-path-says { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; min-height: 28px; }
+.ft-path-ways { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ft-path-ways[hidden] { display: none; }
+.ft-path-ways .btn { height: 28px; width: 32px; padding: 0; }
+.ft-path-ways .btn:disabled { opacity: .4; cursor: default; }
+.ft-graph-tools [data-ft-path][aria-pressed="true"] { background: #dfe9fd; border-color: #5b86e5; }
+.ft-wrap .ft-graph-line--way { stroke: #5b86e5; stroke-width: 3; }
+.ft-wrap .ft-graph-line--unsure { stroke-dasharray: 7 5; }
+.ft-wrap .ft-graph-line--wed { stroke: #f472b6; stroke-width: 3; }
+.ft-wrap .ft-graph-line--wed.ft-graph-line--ex { stroke: #9ca3af; }
+.ft-graph-node.is-end .ft-card { border-color: #5b86e5; border-width: 3px; }
+.ft-graph-node:has(.ft-step) .ft-rel, .ft-graph-node.is-end .ft-rel { flex: none; }
+/* підпис переходу: ким наступна людина є для попередньої */
+.ft-step { position: absolute; display: flex; justify-content: center; pointer-events: none; }
+.ft-step span { padding: 2px 8px; border: 1px solid #c5d5f8; border-radius: 11px; background: #fff; color: #334155; font-size: 12px; line-height: 16px; text-align: center; }
+.ft-step--v { left: 0; right: 0; top: -40px; }
+.ft-step--h { right: 100%; top: 43px; width: 120px; height: 44px; align-items: center; }
+.ft-step--h span { max-width: 104px; }
+@media (max-width: 760px) {
+  .ft-path-row { flex-wrap: wrap; }
+  .ft-path-one { flex-basis: 100%; }
+}

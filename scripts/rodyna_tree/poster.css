@@ -1,0 +1,15 @@
+/* Друк на кількох аркушах (poster.js) */
+.po { width: min(720px, calc(100vw - 32px)); padding: 20px 22px; border: 1px solid #8fb1f8; border-radius: 12px; box-shadow: 0 18px 50px rgba(15, 23, 42, .25); color: var(--c-text); font: inherit; }
+.po::backdrop { background: rgba(30, 41, 59, .35); }
+.po h2 { margin: 0 0 12px; }
+.po-row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; }
+.po label { display: grid; gap: 4px; font-size: 12px; color: var(--c-muted); }
+.po select { font: inherit; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: var(--c-text); }
+.po-size { display: flex; gap: 6px; align-items: center; color: var(--c-text); font-size: 14px; }
+.po-size .btn { width: 32px; padding: 5px 0; }
+.po-size output { min-width: 22px; text-align: center; font-weight: 600; }
+.po canvas { display: block; width: 100%; margin: 14px 0 8px; border-radius: 8px; background: #eef1f8; }
+.po-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.po-go { background: #d97706; border-color: #d97706; color: #fff; }
+.po-go:hover, .po-go:focus-visible { background: #b45309; border-color: #b45309; }
+.po .btn:disabled { opacity: .55; cursor: default; }

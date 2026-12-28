@@ -1,5 +1,26 @@
 /* Вибір людини на сторінці-файлі (graph_pick.js) */
+/* назва є в заголовку вікна чи вкладки; на сторінці її лишено тільки для читачів екрана */
+h1:has(+ .ft-wrap) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.ft-wrap { border-color: #8fb1f8; box-shadow: 0 0 0 3px #8fb1f8; }
+/* вікно довкола дерева – неяскравий градієнт, саме дерево біле; верхній колір (#e6ecf5) – той самий, що верх вікна
+   додатка (macos/main.swift у гілці mac-app); такий самий градієнт у checks.py і tree_ai.py */
+body { background: linear-gradient(180deg,#e6ecf5 0%,#ebe8f4 30%,#f5e9ec 58%,#f6f0e4 80%,#e6f0ea 100%) fixed; }
+.page { --c-panel: #fff; }
+.page > .panel { --c-border: #dcdde6; }
+.page > .panel th, body .ft-people--records th:first-child { background: #eeeef4; }
+/* люди в таблиці через одного: сірі й білі (is-alt ставить graph_pick.js) */
+.page > .panel tbody tr { background: #fff; }
+.page > .panel tbody tr.is-alt { background: #f3f3f7; }
+body .ft-people--records td.ft-who { background: inherit; }
+.ft-wrap { background: #fff; }
+.ft-wrap .ft-graph-line--parent_child { stroke: #b0b0b0; }
+.ft-wrap:focus { outline: none; }
 .ft-graph-node .ft-card { cursor: pointer; }
+/* картки – ті самі м'які переходи кольорів, що й у фоні; у вибраної людини насиченіші */
+.ft-card.male:not(.self, .placeholder, .disputed) { background: linear-gradient(160deg, #dfeaf9 0%, #e7edfa 50%, #ece8f7 100%); }
+.ft-card.female:not(.self, .placeholder, .disputed) { background: linear-gradient(160deg, #f0e6f4 0%, #f9e6ec 50%, #fbeee2 100%); }
+.ft-card.self.male { background: linear-gradient(160deg, #c3daf8 0%, #d0dcf8 50%, #d9d2f1 100%); }
+.ft-card.self.female { background: linear-gradient(160deg, #e6cdec 0%, #f6cddb 50%, #f9dcc6 100%); }
 .ft-graph-tools .ft-pick-go { background: #d97706; border-color: #d97706; color: #fff; }
 .ft-graph-tools .ft-pick-go:hover, .ft-graph-tools .ft-pick-go:focus-visible { background: #b45309; border-color: #b45309; }
 .ft-graph-tools .ft-pick-go[hidden] { display: none; }

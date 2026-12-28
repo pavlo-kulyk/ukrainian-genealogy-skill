@@ -1,6 +1,9 @@
 /* Розгортання гілок на сторінці-файлі (graph_views.py) */
 .ft-wrap--views { height: clamp(420px, 78vh, 900px); padding: 0; position: relative; }
 .ft-wrap--views .ft-graph-tools { top: 0; margin: 0; padding: 10px 12px; min-width: 0; flex-wrap: wrap; background: #fafafa; border-bottom: 1px solid var(--c-border); }
+/* масштаб веде graph_views.js кадр за кадром; власний перехід CSS відставав би від прокрутки, і дерево смикалося б;
+   без margin: 0 збільшене понад 100 % полотно ще й відсувалося б від свого місця */
+.ft-wrap--views .ft-graph { transition: none; margin: 0; }
 .ft-views-pad { display: inline-block; vertical-align: top; }
 .ft-views-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-right: auto; }
 .ft-views-nav [hidden] { display: none; }

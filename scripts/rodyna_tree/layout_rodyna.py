@@ -32,6 +32,7 @@ from __future__ import annotations
 import math
 import re
 from collections import defaultdict
+from dataclasses import replace
 
 from . import compact
 from .nodes import Tree
@@ -46,7 +47,7 @@ TRACK_GAP = 22          # між горизонталями різних род�
 TRACK_GAP_MIN = 8       # не щільніше, коли рівнів дуже багато
 TRACKS_MAX = 260        # на стільки пікселів (не більше, поки щільність дозволяє) ширшає проміжок
 TRACK_SIDE = 12         # ближче цього кінці двох горизонталей на одній висоті зливаються в одну
-UP_LIMIT = 5            # поколінь предків
+UP_LIMIT = 5            # стільки поколінь предків видно завжди; давніші – якщо лінії не переплутаються
 
 _YEAR = re.compile(r"(\d{4})")
 
@@ -64,10 +65,13 @@ def _birth_year(years: str) -> int | None:
 # ---------------------------------------------------------------------------
 
 
-def visible_people(idx, focus: str, nodes: set[str]) -> set[str]:
+def visible_people(idx, focus: str, nodes: set[str], older: str = "all",
+                   closed: frozenset = frozenset()) -> set[str]:
     """Хто видно в дереві з головною особою focus:
 
-    * предки – до UP_LIMIT поколінь, лише прямі (інших шлюбів предків не видно);
+    * предки – лише прямі (інших шлюбів предків не видно). Давніші за UP_LIMIT поколінь – за ``older``:
+      «all» – усі; «apart» – крім гілок, що сходяться з уже видимими (шлюби між родичами); «none» – жодного.
+      ``closed`` – предки на межі UP_LIMIT, вище від яких не йти;
     * рідні брати й сестри головної особи (діти тієї самої пари батьків) і рідні брати й сестри
       батьків (дядьки й тітки) – з усіма нащадками; братів і сестер дідів уже не видно;
     * усі нащадки головної особи;
@@ -78,14 +82,27 @@ def visible_people(idx, focus: str, nodes: set[str]) -> set[str]:
     kids = lambda p: [c for c in idx.children.get(p, []) if c in nodes]
     out = {focus}
     frontier = [focus]
-    for _ in range(UP_LIMIT):
+    level = 0
+
+    def joins(p: str, ps: list[str]) -> bool:
+        """Чи пов'язані батьки ps з уже видимими людьми ще якось, крім дитини p."""
+        return any(q in out or any(r in out for r in par(q)) or any(c in out and c != p for c in kids(q))
+                   or any(s in out for s in idx.spouses.get(q, {})) for q in ps)
+
+    while frontier and (level < UP_LIMIT or older != "none"):
         nxt = []
         for p in frontier:
-            for q in par(p):
+            ps = par(p)
+            if level >= UP_LIMIT and older == "apart" and joins(p, ps):
+                continue
+            if level == UP_LIMIT and p in closed:
+                continue
+            for q in ps:
                 if q not in out:
                     out.add(q)
                     nxt.append(q)
         frontier = nxt
+        level += 1
     ancestors = out - {focus}
 
     def full_siblings(pid: str) -> list[str]:
@@ -608,9 +625,6 @@ def _pav(desired: list[float], widths: list[float], gaps: list[float]) -> list[f
 
 def layout(tree: Tree, idx, focus: str, *, show_all: set[str] | None = None) -> dict:
     """Полотно від головної особи; show_all – особи для режиму «показати всіх» (``layout_all``)."""
-    from .nodes import GraphEdge
-    from .graph import _generations
-
     all_ids = {c.node_id for c in tree.graph_cards}
     if show_all is not None:
         from . import layout_all
@@ -620,9 +634,44 @@ def layout(tree: Tree, idx, focus: str, *, show_all: set[str] | None = None) -> 
         graph = layout_all.layout(part, idx, focus, hidden_notes(idx, shown, all_ids))
         graph["hidden"] = sorted(all_ids - shown)
         return graph
-    shown = visible_people(idx, focus, all_ids)
+    # Усі предки, скільки їх є. Якщо через шлюби між родичами ліній перетинається більше, ніж без давніших
+    # за UP_LIMIT поколінь, – сховати за «+N» лише гілки, що сходяться; як і цього замало – перевірити
+    # давніші гілки по одній і лишити ті, від яких перетинів не більшає.
+    def attempt(older: str, closed=frozenset()):
+        shown = visible_people(idx, focus, all_ids, older, closed)
+        return shown, _layout_shown(tree, idx, focus, shown, all_ids)
+
+    base_shown, base = attempt("none")
+    if visible_people(idx, focus, all_ids) == base_shown:
+        return base
+    for older in ("all", "apart"):
+        graph = attempt(older)[1]
+        if graph["crossings"] <= base["crossings"]:
+            return graph
+    edge = _ancestors_at(idx, focus, all_ids, UP_LIMIT)
+    best, closed = base, frozenset(edge)
+    for p in edge:
+        graph = attempt("apart", closed - {p})[1]
+        if graph["crossings"] <= best["crossings"]:
+            best, closed = graph, closed - {p}
+    return best
+
+
+def _ancestors_at(idx, focus: str, nodes: set[str], level: int) -> list[str]:
+    """Предки рівно на стільки поколінь вище (за найкоротшим шляхом), у яких є батьки."""
+    seen, row = {focus}, [focus]
+    for _ in range(level):
+        row = [q for p in row for q in idx.parents.get(p, []) if q in nodes and q not in seen and not seen.add(q)]
+    return [p for p in row if any(q in nodes for q in idx.parents.get(p, []))]
+
+
+def _layout_shown(tree: Tree, idx, focus: str, shown: set[str], all_ids: set[str]) -> dict:
+    """Полотно, на якому стоять саме ці особи."""
+    from .nodes import GraphEdge
+    from .graph import _generations
+
     notes = hidden_notes(idx, shown, all_ids)
-    cards = [c for c in tree.graph_cards if c.node_id in shown]
+    cards = [replace(c) for c in tree.graph_cards if c.node_id in shown]
     edges = [e for e in tree.graph_edges if e.from_id in shown and e.to_id in shown]
     gen = _generations(idx, focus, shown)
     if any(gen.get(c.node_id, c.generation) != c.generation for c in cards):

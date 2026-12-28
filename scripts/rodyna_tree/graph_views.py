@@ -29,9 +29,7 @@ def _doors(graph: dict) -> list[str]:
 def build_views(result, build, stage_html, *, limit: int | None = None) -> dict[str, str]:
     """Полотна всіх людей, до яких можна дійти за значками, від найближчих: {особа: HTML полотна}.
 
-    ``build(дані)`` будує граф, ``stage_html(граф)`` малює полотно. Без значків – порожній словник."""
-    if not _doors(result.graph):
-        return {}
+    ``build(дані)`` будує граф, ``stage_html(граф)`` малює полотно. Без значків – лише полотно головної особи."""
     limit = limit or _limit(len(result.input.people))
     start = result.input.focus
     views = {start: stage_html(result.graph)}
@@ -50,14 +48,14 @@ def build_views(result, build, stage_html, *, limit: int | None = None) -> dict[
 def widest(result, build, *, limit: int | None = None) -> str:
     """Людина, від якої на полотні видно найбільше карток: з неї відкривають загальне дерево."""
     views = build_views(result, build, lambda graph: len(graph["cards"]), limit=limit)
-    return max(views, key=views.get) if views else result.input.focus
+    return max(views, key=views.get)
 
 
 def views_html(result, build, stage_html, *, limit: int | None = None) -> str:
-    """Готовий шматок сторінки: стиснуті полотна, стилі й скрипт. Порожньо, якщо розгортати нічого."""
+    """Готовий шматок сторінки: стиснуті полотна, стилі й скрипт.
+
+    Потрібен і дереву без жодного «+N»: він тримає сталу висоту блока й веде масштаб навколо середини вікна."""
     views = build_views(result, build, stage_html, limit=limit)
-    if len(views) < 2:
-        return ""
     names = {pid: result.input.people[pid].name or "невідомо" for pid in views}
     data = json.dumps({"start": result.input.focus, "names": names, "views": views},
                       ensure_ascii=False, separators=(",", ":")).encode("utf-8")

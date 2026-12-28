@@ -15,6 +15,13 @@
     const rowsOf = (id) => document.querySelectorAll('tr[data-person="' + CSS.escape(id) + '"]');
     const personOf = (node) => node.dataset.copyOf || node.dataset.nodeId;
 
+    // люди в таблиці через одного сірі; кілька записів однієї людини – одного кольору
+    let last = null, alt = false;
+    document.querySelectorAll('tr[data-person]').forEach((r) => {
+      if (r.dataset.person !== last) { last = r.dataset.person; alt = !alt; }
+      r.classList.toggle('is-alt', alt);
+    });
+
     const go = document.createElement('button');
     go.type = 'button';
     go.className = 'btn btn-light ft-graph-tool ft-pick-go';
@@ -50,6 +57,7 @@
     }
     ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((type) =>
       window.addEventListener(type, () => { ride += 1; }, { passive: true, capture: true }));
+    wrap.addEventListener('ft-stage', () => { ride += 1; });     // нове полотно ставить себе саме
 
     // Позначити вибрану людину на полотні (разом із копіями картки) і показати кнопку.
     function mark() {
@@ -76,6 +84,7 @@
       if (grown) wrap.scrollTop += grown;
     }
     wrap.ftPick = pick;
+    wrap.ftGo = goTo;                                     // перехід на прохання ШІ (graph_ai.js)
 
     // Плавно перенести до картки людини; якщо її немає на цьому полотні – поставити те, де вона є (graph_views.js).
     function goTo(id) {

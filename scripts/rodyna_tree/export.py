@@ -7,6 +7,8 @@ from __future__ import annotations
 import csv
 import io
 import json
+from html import escape
+from pathlib import Path
 
 from . import gedcom_import, records
 
@@ -18,7 +20,7 @@ COLUMNS = ["Код", "Ім'я", "Прізвище", "Прізвище в шлю�
 
 def clean(data: dict) -> dict:
     """Дані дерева без тимчасових полів, доданих лише для показу."""
-    people = [{k: v for k, v in p.items() if k not in ("sources", "years")} for p in data["people"]]
+    people = [{k: v for k, v in p.items() if k not in ("sources", "years", "also", "key_name")} for p in data["people"]]
     return {"title": data.get("title") or "", "focus": data.get("focus") or "", "people": people}
 
 
@@ -85,11 +87,10 @@ def buttons(data: dict, name: str, grades: dict | None = None) -> str:
              ("Таблиця CSV", f"{name}.csv", "text/csv", to_csv(data, grades))]
     packed = json.dumps([list(f[1:]) for f in files], ensure_ascii=False).replace("<", "\\u003c")
     row = "".join(f'<button type="button" class="btn" data-save="{i}">{f[0]}</button> ' for i, f in enumerate(files))
-    return (f'<p class="save-tree">Зберегти дерево ({len(data["people"])} осіб, усі дані): {row}</p>'
-            f'<script type="application/json" id="save-data">{packed}</script>'
-            '<script>(function(){var d=JSON.parse(document.getElementById("save-data").textContent);'
-            'document.querySelectorAll("[data-save]").forEach(function(b){b.addEventListener("click",function(){'
-            'var f=d[+b.dataset.save],a=document.createElement("a"),'
-            'u=URL.createObjectURL(new Blob([f[2]],{type:f[1]+";charset=utf-8"}));'
-            'a.href=u;a.download=f[0];document.body.appendChild(a);a.click();a.remove();'
-            'setTimeout(function(){URL.revokeObjectURL(u)},1000)})})})();</script>')
+    row += (f'<button type="button" class="btn" data-save-png="{escape(name)}.png" '
+            'title="Зображення всього дерева, яке зараз розкрите, разом із тим, що за межами вікна">PNG</button> '
+            '<button type="button" class="btn" data-poster="tree" '
+            'title="Дерево на кількох аркушах із полями для склеювання">PDF для друку</button>')
+    js = Path(__file__).with_name("export.js").read_text("utf-8")
+    return (f'<p class="save-tree"><span data-save-what>Зберегти дерево ({len(data["people"])} осіб, усі дані):</span> {row}</p>'
+            f'<script type="application/json" id="save-data">{packed}</script><script>{js}</script>')

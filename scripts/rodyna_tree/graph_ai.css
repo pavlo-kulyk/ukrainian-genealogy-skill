@@ -1,0 +1,4 @@
+/* Рамка довкола дерева, поки з ним працює ШІ (graph_ai.js); звичайна блакитна – у graph_pick.css */
+.ft-wrap.is-ai { border-color: #f59e0b; box-shadow: 0 0 0 3px #f59e0b; }
+.ft-ai-now { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #ffedd5; color: #9a3412; font-weight: 600; font-size: 13px; }
+.ft-ai-now[hidden] { display: none; }

@@ -4,6 +4,8 @@
  */
 (() => {
   const START_SCALE = 0.7;
+  const SCHEME_SCALE = 0.45;  // дрібніше картки схеми вже не прочитати
+  const ZOOM_MS = 320;      // скільки триває зміна масштабу
 
   async function unpack(node) {
     const bytes = Uint8Array.from(atob(node.textContent.trim()), (c) => c.charCodeAt(0));
@@ -37,9 +39,11 @@
     const trail = [];
     let current = data.start;
     const firstPerson = wrap.dataset.start || '';          // порожньо – загальне дерево, спершу нікого не вибрано
-    const remember = () => trail.push({ view: current, person: wrap.dataset.person || '' });
+    let treeScale = 0;                                     // масштаб дерева, поки на його місці схема зв'язку
+    wrap.ftScheme = null;                                  // схема зв'язку двох людей (graph_path.js), якщо вона на полотні
     const graph = () => wrap.querySelector('[data-ft-graph]');
     const scale = () => Number(graph().dataset.scale || 1);
+    const remember = () => trail.push({ view: current, person: wrap.dataset.person || '', scheme: wrap.ftScheme, at: { k: scale(), p: look() } });
 
     // Порожні поля навколо полотна: тоді посередині може стати й людина з самого краю.
     function setPad() {
@@ -85,13 +89,16 @@
     }
     function status() {
       back.hidden = !trail.length;
-      home.hidden = current === data.start && (wrap.dataset.person || '') === firstPerson;
+      home.hidden = !wrap.ftScheme && current === data.start && (wrap.dataset.person || '') === firstPerson;
       label.textContent = wrap.dataset.person ? 'Спорідненість щодо: ' + wrap.dataset.personName
         : 'Натисніть людину, щоб побачити спорідненість щодо неї';
     }
 
-    function show(id, person) {
-      const k = scale();
+    // at – масштаб і місце, до яких треба повернутися (після схеми зв'язку); без нього посередині стає вибрана людина
+    function show(id, person, at) {
+      stopZoom(true);
+      const k = at ? at.k : wrap.ftScheme ? treeScale : scale();
+      wrap.ftScheme = null;
       const box = document.createElement('template');
       box.innerHTML = data.views[id];
       pad.replaceChildren(box.content);
@@ -100,9 +107,39 @@
       badges();
       wrap.ftPick(person);
       status();
-      centerPerson();
+      if (at) lookAt(at.p); else centerPerson();
+      wrap.dispatchEvent(new CustomEvent('ft-stage', { detail: null }));
       wrap.focus({ preventScroll: true });
     }
+
+    // Схема зв'язку на місці дерева: { html, ids, name, top, state }; top – висота панелі, що закриває верх полотна.
+    function drawScheme(scheme, person) {
+      stopZoom(true);
+      if (!wrap.ftScheme) treeScale = scale();
+      const box = document.createElement('template');
+      box.innerHTML = scheme.html;
+      pad.replaceChildren(box.content);
+      wrap.ftScheme = scheme;
+      wrap.ftPick(person);
+      status();
+      const g = graph(), top = tools.offsetHeight + scheme.top, room = wrap.clientHeight - top;
+      ftSetGraphScale(wrap, Math.min(1, Math.max(SCHEME_SCALE, Math.min(wrap.clientWidth / g.offsetWidth, room / g.offsetHeight))), 'manual');
+      const k = scale(), me = wrap.querySelector('.ft-graph-node[data-node-id="' + CSS.escape(person) + '"]');
+      const wide = g.offsetWidth * k > wrap.clientWidth + 1, tall = g.offsetHeight * k > room + 1;      // не вміщається – починаємо з першої людини
+      lookAt({ x: wide ? me.offsetLeft + me.offsetWidth / 2 : g.offsetWidth / 2,
+        y: (tall ? me.offsetTop + me.offsetHeight / 2 : g.offsetHeight / 2) - top / 2 / k });
+      wrap.dispatchEvent(new CustomEvent('ft-stage', { detail: scheme }));
+    }
+    wrap.ftStage = (scheme, person) => {
+      if (!wrap.ftScheme) remember();
+      drawScheme(scheme, person);
+    };
+    // Закрити схему: повертається дерево, яке було до неї, на тому самому місці.
+    wrap.ftCloseStage = () => {
+      let last;
+      do last = trail.pop(); while (last && last.scheme);
+      if (last) show(last.view, last.person, last.at); else show(data.start, firstPerson);
+    };
 
     // Полотно, де є картка цієї людини: її власне або перше, на якому вона стоїть. Немає такого – false.
     wrap.ftOpen = (id) => {
@@ -121,20 +158,64 @@
     wrap.tabIndex = -1;
     back.addEventListener('click', () => {
       const last = trail.pop();
-      if (last) show(last.view, last.person);
+      if (!last) return;
+      if (last.scheme) drawScheme(last.scheme, last.person);
+      else show(last.view, last.person, wrap.ftScheme ? last.at : null);
     });
     home.addEventListener('click', () => { trail.length = 0; show(data.start, firstPerson); });
 
-    // Масштаб змінюється навколо середини вікна, а не від кута полотна.
-    let kept = null;
-    tools.addEventListener('click', () => { kept = look(); }, true);
+    // Масштаб змінюється плавно й навколо середини вікна. Кнопки (family_tree.js) одразу ставлять новий масштаб;
+    // ще до першого кадру повертаємо попередній вигляд і ведемо до нового: масштаб і прокрутка – разом у кожному кадрі.
+    let zoom = null, before = null;                        // zoom – рух, що триває: { to: { k, p }, frame }
+    function setView(k, p, target) {
+      ftSetGraphScale(wrap, k);
+      lookAt(p);
+      const percent = tools.querySelector('[data-ft-zoom-reset]');
+      if (percent) percent.textContent = Math.round(target * 100) + '%';      // напис одразу кінцевий, без миготіння
+    }
+    function stopZoom(finish) {                            // finish – одразу стати в кінець; інакше лишитися, де є
+      if (!zoom) return;
+      const to = zoom.to;
+      cancelAnimationFrame(zoom.frame);
+      zoom = null;
+      if (finish) setView(to.k, to.p, to.k);
+      else setView(scale(), look(), scale());
+    }
+    function zoomTo(from, to) {
+      if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const mine = zoom = { to, frame: 0 };
+      let t = 0, last = 0;
+      const step = (now) => {
+        if (mine !== zoom) return;
+        t = Math.min(1, t + (last ? Math.min(now - last, 40) : 0) / ZOOM_MS);
+        last = now;
+        const e = 1 - (1 - t) ** 3;
+        setView(from.k * (to.k / from.k) ** e,
+          { x: from.p.x + (to.p.x - from.p.x) * e, y: from.p.y + (to.p.y - from.p.y) * e }, to.k);
+        if (t < 1) mine.frame = requestAnimationFrame(step); else zoom = null;
+      };
+      setView(from.k, from.p, to.k);
+      mine.frame = requestAnimationFrame(step);
+    }
+    tools.addEventListener('click', () => {
+      before = { k: scale(), p: look() };
+      stopZoom(true);                                      // наступне натискання рахує від кінця попереднього руху
+    }, true);
     tools.addEventListener('click', (e) => {
-      if (e.target.closest('[data-ft-fit]')) lookAt({ x: graph().offsetWidth / 2, y: graph().offsetHeight / 2 });
-      else if (kept && !e.target.closest('[data-nav]')) lookAt(kept);
+      const from = before;
+      before = null;
+      if (!from || !e.target.closest('[data-ft-fit], [data-ft-zoom-out], [data-ft-zoom-reset], [data-ft-zoom-in]')) return;
+      const p = e.target.closest('[data-ft-fit]') ? { x: graph().offsetWidth / 2, y: graph().offsetHeight / 2 } : from.p;
+      const to = { k: scale(), p };
+      lookAt(p);
+      zoomTo(from, to);
     });
+    wrap.addEventListener('pointerdown', (e) => { if (!e.target.closest('.ft-graph-tools')) stopZoom(false); }, true);
+    wrap.addEventListener('ft-person', () => stopZoom(true));                 // перехід до картки міряє вже кінцевий вигляд
     let point = null;
     wrap.addEventListener('scroll', () => { point = look(); }, { passive: true });
     window.addEventListener('resize', () => {
+      stopZoom(true);
       const p = point;
       setPad();
       if (p) lookAt(p);
@@ -145,8 +226,13 @@
     requestAnimationFrame(() => {
       setPad();
       ftFitGraphToWidth(wrap);
-      ftSetGraphScale(wrap, Math.max(START_SCALE, scale()), 'manual');
-      centerPerson();
+      const g = graph(), room = wrap.clientHeight - tools.offsetHeight;      // невелике дерево видно цілком, без прокрутки
+      ftSetGraphScale(wrap, Math.max(START_SCALE, Math.min(scale(), room / g.offsetHeight)), 'manual');
+      const k = scale();
+      if (g.offsetWidth * k <= wrap.clientWidth && g.offsetHeight * k <= room + 1) {
+        lookAt({ x: g.offsetWidth / 2, y: g.offsetHeight / 2 - tools.offsetHeight / 2 / k });
+      } else centerPerson();
+      wrap.ftReady = true;                                 // відтепер можна переходити до карток (graph_ai.js)
     });
   }
 

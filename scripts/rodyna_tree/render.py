@@ -8,7 +8,7 @@ GRAPH_CARD_W = 200
 GRAPH_CARD_H = 130
 GRAPH_PAD_X = 24
 GRAPH_PAD_Y = 24
-_CARD_EXTRA_KEYS = ("card_years", "card_note", "card_url", "card_highlight", "card_marker", "card_marker_title")
+_CARD_EXTRA_KEYS = ("card_years", "card_place", "card_note", "card_url", "card_highlight", "card_marker", "card_marker_title")
 
 
 def _card_dict(card: Card) -> dict:
@@ -148,6 +148,10 @@ def _card_html(person: dict, extra_classes: str = "") -> str:
         parts.append(f'<div class="ft-rel" title="{_e(person["relations"])}">{_e(person["relations"])}</div>')
     if person.get("card_years"):
         parts.append(f'<div class="ft-years">{_e(person["card_years"])}</div>')
+    if person.get("card_place"):
+        size = len(person.get("name") or "")            # що коротше ім'я, то більше рядків лишається місцю
+        lines = 3 if size <= 20 else 2 if size <= 40 else 1
+        parts.append(f'<div class="ft-place ft-place--{lines}" title="{_e(person["card_place"])}">{_e(person["card_place"])}</div>')
 
     if person.get("provenance_short"):
         parts.append(

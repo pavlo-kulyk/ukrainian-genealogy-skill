@@ -98,7 +98,7 @@ def check_keys(people: list[dict]) -> dict[str, list[str]]:
 
     Ключ – з імені, події й посилання (без посилання – з реквізитів), а не з коду особи: після перебудови дерева
     коди можуть зсунутися, і відмітка дісталася б іншій людині. Тезок з одного документа розрізняють роки, а
-    якщо й вони однакові – код. Змінилося посилання чи подія – запис треба перевірити знову."""
+    якщо й вони однакові – код. ``key_name`` – написання імені, з яким ключі вже були, коли на картці воно змінилося. Змінилося посилання чи подія – запис треба перевірити знову."""
     def digest(*parts) -> str:
         return hashlib.sha256("\x1f".join(str(x or "") for x in parts).encode("utf-8")).hexdigest()[:20]
 
@@ -107,7 +107,7 @@ def check_keys(people: list[dict]) -> dict[str, list[str]]:
         keys, owners = {}, {}
         for p in people:
             keys[p.get("id")] = [
-                digest(p.get("name"), r.get("event"), *([r["url"]] if r.get("url") else [r.get(k) for k in KEYS[1:-2]]),
+                digest(p.get("key_name") or p.get("name"), r.get("event"), *([r["url"]] if r.get("url") else [r.get(k) for k in KEYS[1:-2]]),
                        *(p.get(k) for k in extra)) for r in of(p)]
             for key in keys[p.get("id")]:
                 owners.setdefault(key, set()).add(p.get("id"))

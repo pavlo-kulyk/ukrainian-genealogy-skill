@@ -524,8 +524,8 @@ def build_graph(data: GraphInput | dict, *, show_all: set[str] | None = None) ->
                 relation_label=label,
                 placeholder=p.placeholder,
                 provenance=", ".join(g.sources.get(s, s) for s in source_names),
-                provenance_short=", ".join(source_names),
-                extra={**p.extra, "card_years": p.years, "card_note": p.note, "card_url": p.url,
+                provenance_short="" if "card_place" in p.extra else ", ".join(source_names),     # cards.py
+                extra={**p.extra, "card_years": p.extra.get("card_dates") or p.years, "card_note": p.note, "card_url": p.url,
                        **_highlight_fields(p.extra, "v4")},
             ),
             css_role="self" if pid == g.focus else "",
@@ -590,13 +590,14 @@ def relation_labels(idx: _Index, focus: str) -> dict[str, str]:
 
 
 def render_graph_html(result: GraphResult, *, title: str | None = None, standalone: bool = True,
-                      general: bool = False, after_tree: str = "") -> str:
+                      general: bool = False, after_tree: str = "", births: bool = True) -> str:
     """Сторінка-файл. ``general`` – загальне дерево, не прив'язане до людини: спершу нікого не вибрано,
     спорідненість з'являється щодо тієї, на яку натиснули. ``after_tree`` – готовий HTML просто під деревом."""
-    from . import records
+    from . import birth_map, records
+    from .graph_path import path_html
     from .graph_relations import relations_html
     from .graph_views import views_html
-    from .render import PAGE_CSS, _asset, graph_html, graph_stage_html
+    from .render import PAGE_CSS, _asset, _card_dict, _card_html, graph_html, graph_stage_html
 
     g = result.input
     heading = title or g.title or "Родинне дерево"
@@ -605,7 +606,8 @@ def render_graph_html(result: GraphResult, *, title: str | None = None, standalo
     keys = records.check_keys(result.people)            # за ними зберігаються відмітки перевірки (checks.py)
     for p in sorted(result.people, key=lambda x: (x["generation"], x["name"])):
         name = _e(p["name"] or "невідомо")
-        name = f'<button type="button" title="Показати в дереві">{name}</button>'     # перехід – graph_pick.js
+        also = f' data-names="{_e(p["also"])}"' if p.get("also") else ""         # усі прізвища для пошуку (surnames.py)
+        name = f'<button type="button" title="Показати в дереві"{also}>{name}</button>'     # перехід – graph_pick.js
         if p.get("url"):
             name += f' <a href="{_e(p["url"])}" target="_blank" rel="noopener" aria-label="Сторінка особи"></a>'
         rows.append(records.rows_html([
@@ -643,11 +645,12 @@ def render_graph_html(result: GraphResult, *, title: str | None = None, standalo
         )
         sources = f'<h2>Джерела</h2><ul class="small">{items}</ul>'
     start = "" if general else g.focus
+    births = birth_map.map_html(result.people, name=heading) if births else ""
     body = (
         f'<div class="page"><h1>{_e(heading)}</h1>'
-        f'<p class="muted small">Осіб у дереві: {len(result.people)}. Спорідненість рахується щодо вибраної людини: '
+        f'<div class="ft-wrap" data-start="{_e(start)}" data-person="{_e(start)}">{graph_html(result.graph)}</div>{after_tree}{births}'
+        f'<p class="muted small ft-about">Осіб у дереві: {len(result.people)}. Спорідненість рахується щодо вибраної людини: '
         "натисніть її картку в дереві або ім'я в таблиці. «(?)» – зв'язок із батьками є припущенням.</p>"
-        f'<div class="ft-wrap" data-start="{_e(start)}" data-person="{_e(start)}">{graph_html(result.graph)}</div>{after_tree}'
         f"<h2>Усі особи</h2>{table}{extra}{sources}"
         '<footer class="muted small">Дерево побудовано кодом rodyna.</footer></div>'
     )
@@ -656,10 +659,20 @@ def render_graph_html(result: GraphResult, *, title: str | None = None, standalo
     if rec_head:                                        # graph_check: відмітки перевірки кожного запису
         css += records.CSS + _asset("graph_check.css")
         js += _asset("graph_check.js")
+    css += _asset("graph_ai.css")                       # graph_ai: рамка й переходи, поки працює ШІ
+    js += _asset("graph_ai.js")
+    js += _asset("graph_png.js")                        # кнопка data-save-png: усе розкрите дерево зображенням
+    if births:                                          # birth_map: карта місць народження
+        css += _asset("birth_map.css")
+        js += _asset("birth_map.js")
+    css += _asset("poster.css")                         # poster: PDF на кількох аркушах для склеювання
+    js += _asset("poster.js")
     # значки «+N» розгортають дерево навколо своєї людини
     views = views_html(result, build_graph, graph_stage_html)
     idx = _Index(g)
     views = relations_html([p["id"] for p in result.people], lambda pid: relation_labels(idx, pid), start=g.focus) + views
+    # graph_path: схема зв'язку двох людей; назви спорідненості на її картках ставить graph_relations.js
+    views += path_html(idx, {c.node_id: _card_html({**_card_dict(c)["person"], "relations": ""}) for c in result.tree.graph_cards})
     if not standalone:
         return f"<style>{css}</style>{body}<script>{js}</script>{views}"
     return (

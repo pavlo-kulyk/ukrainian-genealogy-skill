@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Показує дослідницьке дерево: з файлу GEDCOM робить одну сторінку HTML, що працює без інтернету.
 
-show_tree.py research.ged tree.html [--focus P1] [--all] [--title "..."] [--hide-living] [--force]
+show_tree.py research.ged tree.html [--focus P1] [--all] [--title "..."] [--hide-living] [--birth-names] [--force]
 --focus        від кого рахувати спорідненість спочатку (код з таблиці людей або GEDCOM). Без цього дерево загальне:
                спершу нікого не вибрано. На сторінці спорідненість перераховується щодо будь-якої вибраної людини
 --all          усі люди на полотні; без цього віддалені гілки сховано за значком «+N»
 --hide-living  людей, які можуть бути живі, показати без імені, дат і приміток
+Прізвище у файлі – від народження. На картці заміжньої жінки спершу прізвище після шлюбу (не записане – за чоловіком), а
+дівоче в дужках: «Ірина Зразкова (Приклад)». Дівоче, якого немає, дописується за батьком. Шукати можна за обома.
+--birth-names  невідоме видно відразу: «(ім'я ???)», «(прізвище: ???)»
 Натиснути «+N» – дерево розгорнеться навколо цієї людини, і вона стане посередині.
 Натиснути ім'я в таблиці – сторінка плавно перейде до картки цієї людини.
-Під деревом є кнопки, що зберігають усе дерево як GED, JSON або таблицю CSV.
+Під деревом є кнопки, що зберігають усе дерево як GED, JSON або таблицю CSV, а розкрите дерево – як зображення PNG.
 Вхідний файл не змінюється, нікуди в мережу нічого не надсилається.
 """
 import argparse
@@ -19,7 +22,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from rodyna_tree import export, gedcom_import, graph, graph_views  # noqa: E402
+from rodyna_tree import cards, export, gedcom_import, graph, graph_views, surnames  # noqa: E402
 
 LIMIT = 1500
 LIFE = 110
@@ -29,6 +32,22 @@ GRADE = re.compile(r"(ДОВЕДЕНО|ЙМОВІРНО|МОЖЛИВО|НЕ ВИ
 def year(value):
     m = re.search(r"\d{4}", value or "")
     return int(m[0]) if m else None
+
+
+def old_names(people):
+    """Колишнє написання імен у деревах, створених із --birth-names: за ним збережено відмітки перевірки."""
+    parents = {x for p in people for x in p.get("parents") or []}
+    for p in people:
+        given, surname = p.get("given") or "(ім'я ???)", p.get("surname") or ""
+        married = (p.get("married") or [""])[-1]
+        wife = p.get("sex") == "female" and (p.get("spouses") or p["id"] in parents)
+        if married and married != surname:
+            last = f"{married} ({surname})" if surname else married
+        elif surname:
+            last = f"({surname})" if wife and not married else surname
+        else:
+            last = "(прізвище: ???)"
+        p["key_name"] = f"{given} {last}"
 
 
 def maybe_living(people):
@@ -59,11 +78,18 @@ def main():
     a.add_argument("--title", default="Дослідницьке дерево")
     a.add_argument("--all", action="store_true")
     a.add_argument("--hide-living", action="store_true")
+    a.add_argument("--birth-names", action="store_true")
     a.add_argument("--force", action="store_true", help="перезаписати наявний файл")
     o = a.parse_args()
     if os.path.exists(o.html) and not o.force:
         sys.exit(f"{o.html} вже існує; додай --force, щоб перезаписати")
     data = gedcom_import.load(o.gedcom)
+    for p in data["people"]:
+        p["key_name"] = p["name"]
+    if o.birth_names:
+        old_names(data["people"])
+    surnames.fill(data["people"])  # дівоче прізвище, якого бракує, – за батьком
+    surnames.show(data["people"], marks=o.birth_names)
     ids = {p["id"] for p in data["people"]}
     if o.focus:
         code = o.focus.strip("@")
@@ -77,7 +103,8 @@ def main():
         if p["id"] in hidden else p for p in data["people"]]
     data["title"] = o.title
     kept, grades = copy.deepcopy(data), {}
-    for p in data["people"]:  # оцінку з примітки видно просто на картці
+    cards.describe(data["people"])  # на картці – дата й місце народження
+    for p in data["people"]:  # оцінка з примітки – у таблиці
         m = GRADE.search(p.get("note") or "")
         if m:
             p["sources"] = [m[0].lower()]

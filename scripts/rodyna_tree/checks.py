@@ -9,15 +9,21 @@
 ``no`` (скасовано), час, а також ім'я, подія й посилання – щоб відмітку можна було впізнати, коли запис змінився.
 Немає рядка – не перевірено.
 
-Цей файл разом із graph_check.js і graph_check.css копіюють до інших проєктів без змін.
+До тих самих дерев можна під'єднати ШІ без API: сторінка /chat, код у tree_ai.py.
+
+Цей файл разом із tree_ai.py, graph_check.js і graph_check.css копіюють до інших проєктів без змін.
 """
 from __future__ import annotations
+
+import sys
+
+if __name__ == "__main__":           # поруч у репозиторії лежить html.py – стандартні модулі мають іти першими
+    sys.path.append(sys.path.pop(0))
 
 import argparse
 import json
 import re
 import sqlite3
-import sys
 import unicodedata
 import urllib.request
 import webbrowser
@@ -26,7 +32,12 @@ from datetime import datetime
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
+
+try:
+    from . import tree_ai
+except ImportError:                                 # запущено як окремий файл
+    import tree_ai
 
 DB_NAME = "перевірка.sqlite"
 PORT = 18971                     # та сама адреса щоразу; її ж називає graph_check.js
@@ -71,9 +82,14 @@ class Store:
                        (key, state, datetime.now().isoformat(timespec="seconds"), person[:300], event[:500], url[:2000]))
 
     def pages(self) -> dict[str, list[str]]:
-        """Дерева теки, у яких є що перевіряти: {ім'я файлу: ключі всіх записів}."""
-        found = {p.name: _CELL.findall(p.read_text("utf-8", "replace")) for p in sorted(self.folder.glob("*.html"))}
-        return {name: keys for name, keys in found.items() if keys}
+        """Дерева теки: {ім'я файлу: ключі всіх записів}. У щойно створеному дереві записів ще немає."""
+        found = {}
+        for p in sorted(self.folder.glob("*.html")):
+            text = p.read_text("utf-8", "replace")
+            keys = _CELL.findall(text)
+            if keys or '<tr data-person="' in text:
+                found[p.name] = keys
+        return found
 
     def lost(self, pages: dict[str, list[str]]) -> list[dict]:
         """Відмітки, чийого запису немає вже в жодному дереві (його змінили або прибрали)."""
@@ -88,7 +104,7 @@ def index_html(store: Store) -> str:
     for name, keys in pages.items():
         ok, no = (sum(states.get(k) == s for k in keys) for s in STATES)
         rows.append(f'<li><a href="/{quote(name)}">{escape(name[:-5].replace("_", " "))}</a>'
-                    f"<br><small>записів {len(keys)}, перевірено {ok}, скасовано {no}</small></li>")
+                    f"<br><small>{f'записів {len(keys)}, перевірено {ok}, скасовано {no}' if keys else 'архівних записів ще немає'}</small></li>")
     lost = "".join(
         f"<li>{escape(r['person'])} – {escape(r['event'])}: {STATES[r['state']]}"
         + (f' (<a href="{escape(r["url"], quote=True)}" target="_blank" rel="noopener noreferrer">запис</a>)' if r["url"] else "")
@@ -98,13 +114,15 @@ def index_html(store: Store) -> str:
                 f"Перегляньте їх ще раз.</p><ul>{lost}</ul>")
     return ('<!doctype html><html lang="uk"><meta charset="utf-8"><title>Перевірка дерев</title>'
             '<meta name="viewport" content="width=device-width, initial-scale=1"><style>'
-            "body{font:16px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;max-width:720px;margin:32px auto;padding:0 16px;color:#0f172a}"
+            "body{font:16px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;max-width:720px;margin:32px auto;padding:0 16px;color:#0f172a;"
+            "background:linear-gradient(180deg,#e6ecf5 0%,#ebe8f4 30%,#f5e9ec 58%,#f6f0e4 80%,#e6f0ea 100%) fixed}"
             "li{margin:10px 0}a{color:#0f766e}small{color:#475569}</style>"
-            f"<h1>Перевірка дерев</h1><ul>{''.join(rows) or '<li>У цій теці немає дерев із записами.</li>'}</ul>{lost}</html>")
+            f"<h1>Перевірка дерев</h1><ul>{''.join(rows) or '<li>У цій теці ще немає дерев.</li>'}</ul>{lost}{tree_ai.SCRIPT}</html>")
 
 
 class Handler(BaseHTTPRequestHandler):
     store: Store
+    desk: tree_ai.Desk
 
     def _send(self, code: int, body: str | bytes, kind: str = "application/json") -> None:
         body = body.encode("utf-8") if isinstance(body, str) else body
@@ -134,6 +152,22 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, index_html(self.store), "text/html")
         elif path == "/api/checks":
             self._send(200, json.dumps({"folder": str(self.store.folder), "checks": self.store.states()}, ensure_ascii=False))
+        elif path == "/api/ai":
+            query = parse_qs(urlsplit(self.path).query)
+            tree, person = (query.get(k, [""])[0] for k in ("tree", "person"))
+            self._send(200, json.dumps(self.desk.poll(_nfc(tree), person), ensure_ascii=False))
+        elif path == "/api/chat":
+            query = parse_qs(urlsplit(self.path).query)
+            after, chat = (query.get(k, [""])[0] for k in ("after", "chat"))
+            self._send(200, json.dumps(self.desk.talk(int(after) if after.isdecimal() else 0, _nfc(chat)), ensure_ascii=False))
+        elif path == "/chat":
+            self._send(200, tree_ai.chat_html(), "text/html")
+        elif path.startswith("/chat-image/"):
+            image = self.desk.image(path.removeprefix("/chat-image/"))
+            if image:
+                self._send(200, image.read_bytes(), tree_ai.IMAGE_KINDS[image.suffix[1:]])
+            else:
+                self._send(404, '{"error": "немає такого зображення"}')
         else:       # лише дерева просто з теки, жодних інших файлів
             page = next((p for p in self.store.folder.glob("*.html") if _nfc(p.name) == _nfc(path[1:])), None)
             if page:
@@ -146,19 +180,51 @@ class Handler(BaseHTTPRequestHandler):
             return
         size = int(self.headers.get("Content-Length") or 0)
         kind = self.headers.get("Content-Type", "").split(";")[0].strip()
-        if self.path != "/api/checks" or kind != "application/json" or not 0 < size <= 20_000:
+        if self.path == "/api/chat/image":
+            return self._image(size)
+        limit = {"/api/checks": 20_000, "/api/ai": 200_000, "/api/chat": 200_000}.get(self.path, 0)
+        if kind != "application/json" or not 0 < size <= limit:
             self.close_connection = True
             self._send(400, '{"error": "неправильний запит"}')
             return
         try:
             data = json.loads(self.rfile.read(size))
+            if self.path == "/api/chat" and not self.headers.get("Origin"):
+                self._send(403, '{"error": "від імені користувача пише лише сторінка чату"}')
+                return
+            if self.path != "/api/checks":
+                try:
+                    if self.path == "/api/chat":
+                        done = self.desk.show(str(data["show"]), int(data["n"])) if "show" in data else self.desk.write(
+                            str(data["text"]), list(data.get("images") or []),
+                            _nfc(str(data["chat"])) if "chat" in data else None)
+                    else:
+                        done = self.desk.call(str(data["tool"]), dict(data.get("args") or {}), str(data.get("who") or "ШІ")[:40])
+                except tree_ai.Problem as e:
+                    done = {"error": str(e)}
+                self._send(200, json.dumps(done, ensure_ascii=False))
+                return
             self.store.save(*(str(data.get(k) or "") for k in ("key", "state", "person", "event", "url")))
-        except (ValueError, AttributeError):
+        except (ValueError, AttributeError, KeyError, TypeError):
             self._send(400, '{"error": "неправильний запит"}')
         except sqlite3.Error as e:
             self._send(500, json.dumps({"error": str(e)}, ensure_ascii=False))
         else:
             self._send(200, '{"ok": true}')
+
+    def _image(self, size: int) -> None:
+        """Зображення додає лише сторінка чату; саме повідомлення з ним надходить окремо."""
+        if not self.headers.get("Origin") or not 0 < size <= tree_ai.IMAGE_LIMIT:
+            self.close_connection = True
+            self._send(400, '{"error": "зображення завелике або порожнє"}')
+            return
+        try:
+            done = self.desk.save_image(self.rfile.read(size))
+        except tree_ai.Problem as e:
+            done = {"error": str(e)}
+        except OSError as e:
+            done = {"error": f"не вдалося зберегти: {e.strerror}"}
+        self._send(200, json.dumps(done, ensure_ascii=False))
 
     def log_message(self, *args) -> None:
         pass
@@ -170,7 +236,8 @@ class Server(ThreadingHTTPServer):
 
 
 def serve(folder: Path, port: int = PORT) -> Server:
-    return Server(("127.0.0.1", port), type("H", (Handler,), {"store": Store(folder)}))
+    store = Store(folder)
+    return Server(("127.0.0.1", port), type("H", (Handler,), {"store": store, "desk": tree_ai.Desk(store)}))
 
 
 def running(folder: Path, port: int) -> bool:
@@ -200,7 +267,7 @@ def main() -> None:
         if o.open:
             webbrowser.open(url)
         return
-    print(f"Дерева: {url}\nВідмітки: {server.RequestHandlerClass.store.path}\n"
+    print(f"Дерева: {url}\nЧат із ШІ: {url}chat\nВідмітки: {server.RequestHandlerClass.store.path}\n"
           "Не закривайте це вікно, поки перевіряєте. Зупинити: Ctrl+C.", flush=True)
     if o.open:
         webbrowser.open(url)

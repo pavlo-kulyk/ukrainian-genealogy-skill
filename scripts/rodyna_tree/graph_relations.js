@@ -47,6 +47,9 @@
       });
     }
 
+    // ким є друга людина для першої (graph_path.js); порожньо – для цієї людини не пораховано
+    wrap.ftRelation = (from, to) => (data.rows[from] && place.has(to) ? data.labels[data.rows[from][place.get(to)]] : '');
+
     wrap.addEventListener('ft-person', () => table(paint()));
     // «+N», «Назад» і «На початок» ставлять нове полотно з назвами щодо іншої людини.
     new MutationObserver((changes) => {

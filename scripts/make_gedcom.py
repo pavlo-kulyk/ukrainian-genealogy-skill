@@ -3,6 +3,7 @@
 
 make_gedcom.py people.csv families.csv out.ged [--records records.csv]
 Кожна людина мусить мати оцінку, основу (оригінал, індекс або зі слів) і джерело.
+Стовпець married у people.csv – прізвище після шлюбу; surname тоді дівоче. Його можна пропустити.
 Відомості зі слів не можуть мати оцінки ДОВЕДЕНО.
 Реквізити книг – третя таблиця: person, event, book, archive, fond, opys, sprava, page, number,
 film, frame, basis, url. Рядок на кожен запис; порожні клітинки дозволено, стовпці можна пропускати.
@@ -150,7 +151,8 @@ def build(people, families, records=()):
            "0 @SUBM1@ SUBM", "1 NAME Research tree"]
     for p in people:
         i = p["id"]
-        out += [f"0 @I{i}@ INDI", f"1 NAME {p['given']} /{p['surname']}/", f"1 SEX {p['sex']}"]
+        out += [f"0 @I{i}@ INDI", f"1 NAME {p['given']} /{p['surname']}/",
+                *([f"2 _MARNM {p['married']}"] if p.get("married") else []), f"1 SEX {p['sex']}"]
         for tag, d, pl in (("BIRT", "birth", "birth_place"), ("DEAT", "death", "death_place")):
             if p[d] or p[pl]:
                 out.append(f"1 {tag}")

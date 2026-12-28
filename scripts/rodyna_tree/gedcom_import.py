@@ -446,10 +446,24 @@ def _details(ev: dict, level: int = 2) -> list[str]:
 _TAG_OF = {label: tag for tag, label in reversed(list(_FACT_TAGS.items())) if tag not in ("BIRT", "DEAT", "BURI")}
 
 
+def _codes(ids: list[str]) -> dict[str, str]:
+    """Код людини у файлі – той самий, що в дереві, а не її номер у переліку. Замінюємо лише той, якого GEDCOM не дозволяє."""
+    good = {i for i in ids if re.fullmatch(r"[A-Za-z0-9_]{1,20}", i) and not re.fullmatch(r"F\d+", i)}
+    out, n = {}, 1
+    for i in ids:
+        if i not in good and i not in out:
+            while f"I{n}" in good:
+                n += 1
+            out[i], n = f"@I{n}@", n + 1
+        elif i in good:
+            out[i] = f"@{i}@"
+    return out
+
+
 def dumps(data: dict, *, title: str = "") -> str:
     """Дерево (формат GraphInput.from_dict + поля імпорту) → текст GEDCOM 5.5.1 (UTF-8)."""
     people = data.get("people") or []
-    xref = {str(p["id"]): f"@I{i + 1}@" for i, p in enumerate(people)}
+    xref = _codes([str(p["id"]) for p in people])
     by_id = {str(p["id"]): p for p in people}
     fams: dict[tuple, dict] = {}
 
